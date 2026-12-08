@@ -597,43 +597,89 @@ function nextMemberNo(members) {
   return String(Math.max(1000, ...nums) + 1);
 }
 
-function memberEdit(m, members = []) {
+async function memberEdit(m, members = []) {
+  const pv = m ? (await sb.from('gym_member_private').select('*').eq('member_id', m.id).maybeSingle().then((x) => x.data, () => null)) || {} : {};
+  const opt = new Set(S.gym.join_optional || []);
+  const req = (k) => (!m && !opt.has(k) ? 'required' : '');
+  const lab = (k, l) => l + (!m && opt.has(k) ? ' (optional)' : '');
   openDlg(`<h2>${m ? 'Edit member' : 'Add a member'}</h2>
   <form id="mF"><div class="fields">
-    <div class="f"><label>Full name</label><input name="name" required maxlength="80" value="${esc(m?.name)}"></div>
+    <div class="f"><label>Full name${m ? '' : ' (as on their ID)'}</label><input name="name" required maxlength="80" value="${esc(m?.name)}"></div>
     <div class="f"><label>Member number</label><input name="member_no" required maxlength="40" value="${esc(m?.member_no || nextMemberNo(members))}"></div>
-    <div class="f"><label>Phone</label><input name="phone" type="tel" maxlength="40" value="${esc(m?.phone)}"></div>
-    <div class="f"><label>Email</label><input name="email" type="email" maxlength="120" value="${esc(m?.email)}"></div>
+    <div class="f"><label>Mobile</label><input name="phone" type="tel" maxlength="40" value="${esc(m?.phone)}" ${m ? '' : 'required'}></div>
+    <div class="f"><label>Email</label><input name="email" type="email" maxlength="120" value="${esc(m?.email)}" ${m ? '' : 'required'}></div>
+    <div class="f"><label>${lab('id_number', 'ID or passport number')}</label><input name="id_number" maxlength="40" value="${esc(pv.id_number)}" ${req('id_number')}></div>
+    <div class="f"><label>${lab('dob', 'Date of birth')}</label><input name="dob" type="date" value="${esc(pv.dob)}" ${req('dob')}></div>
+    <div class="f"><label>${lab('emergency', 'Emergency contact')}</label><input name="emergency_name" maxlength="80" value="${esc(pv.emergency_name)}" ${req('emergency')}></div>
+    <div class="f"><label>Emergency number</label><input name="emergency_phone" type="tel" maxlength="30" value="${esc(pv.emergency_phone)}" ${req('emergency')}></div>
     <div class="f"><label>Home branch</label><select name="branch_id">${branchOptions(m?.branch_id || curBranch())}</select></div>
-    <div class="f"><label>Plan</label><input name="plan" maxlength="60" value="${esc(m?.plan)}" placeholder="Monthly, Student, Family…"></div>
-    <div class="f"><label>Bank reference (debit order / EFT)</label><input name="pay_ref" maxlength="60" value="${esc(m?.pay_ref)}" placeholder="Empty = member number"></div>
+    <div class="f"><label>Plan</label><input name="plan" maxlength="60" value="${esc(m?.plan)}" placeholder="Monthly, Student, Family…" ${m ? '' : 'required'}></div>
     <div class="f"><label>Fee (${esc(S.gym.currency)})</label><input name="fee" type="number" step="0.01" min="0" value="${m?.fee ?? ''}"></div>
     <div class="f"><label>Billed every</label><select name="period_months">${[[1, 'Month'], [3, '3 months'], [6, '6 months'], [12, 'Year']].map(([v, l]) => `<option value="${v}" ${(m?.period_months || 1) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="f"><label>Next payment due</label><input name="next_due" type="date" value="${esc(m?.next_due || today())}"></div>
     <div class="f"><label>Status</label><select name="status">${['active', 'paused', 'cancelled'].map((s) => `<option value="${s}" ${(m?.status || 'active') === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select></div>
+    <div class="f"><label>Pays by</label><select name="pay_method" id="payBy" ${m ? '' : 'required'}><option value="">Choose…</option><option value="card" ${m?.pay_method === 'card' ? 'selected' : ''}>Card${S.gym.online_pay ? ' (in the app)' : ''}</option><option value="debit" ${m?.pay_method === 'debit' ? 'selected' : ''}>Debit order</option></select></div>
+    <div class="f"><label>Bank reference (debit order / EFT)</label><input name="pay_ref" maxlength="60" value="${esc(m?.pay_ref)}" placeholder="Empty = member number"></div>
   </div>
+  <div class="fields" id="bankF">
+    <div class="f"><label>Bank</label><input name="bank_name" maxlength="60" value="${esc(pv.bank_name)}"></div>
+    <div class="f"><label>Account holder</label><input name="bank_holder" maxlength="80" value="${esc(pv.bank_holder)}"></div>
+    <div class="f"><label>Account number</label><input name="bank_account" maxlength="40" value="${esc(pv.bank_account)}"></div>
+    <div class="f"><label>Branch code</label><input name="bank_branch" maxlength="40" value="${esc(pv.bank_branch)}"></div>
+  </div>
+  <div class="f"><label>${lab('address', 'Home address')}</label><textarea name="address" rows="2" maxlength="300" ${req('address')}>${esc(pv.address)}</textarea></div>
+  ${m ? '' : `<div class="fields">
+    <div class="f"><label>${lab('id_photo', 'Photo of ID or passport')}</label><input type="file" name="idf" accept="image/*" capture="environment" ${req('id_photo')}></div>
+    <div class="f"><label>${lab('selfie', 'Photo of the member')}</label><input type="file" name="sff" accept="image/*" capture="user" ${req('selfie')}></div>
+  </div>
+  <label class="row f small" style="color:var(--ink);flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" name="consent" required style="width:auto;margin-top:3px"> <span>I read this to the member and they agree: ${esc(S.gym.name)} keeps their details, a photo of their ID or passport and a photo of them, to manage their membership and check who they are at the desk. Only the owner, managers and front desk can see them, and the member can ask for them to be deleted.</span></label>`}
   <div class="f"><label>Notes (only the team sees these)</label><textarea name="notes" rows="2" maxlength="500">${esc(m?.notes)}</textarea></div>
   ${m?.user_id ? `<label class="row f" style="color:var(--ink)"><input type="checkbox" name="unlink" style="width:auto"> Unlink from their BlueHour app (if they changed phone or account)</label>` : ''}
-  <div class="row">${m && can.manage() ? '<button type="button" class="btn bad" id="delM">Delete</button>' : ''}<span class="sp"></span><button type="button" class="btn ghost" id="cl">Cancel</button><button class="btn">Save</button></div>
+  <div class="row">${m && can.manage() ? '<button type="button" class="btn bad" id="delM">Delete</button>' : ''}<span class="sp"></span><button type="button" class="btn ghost" id="cl">Cancel</button><button class="btn">${m ? 'Save' : 'Add member'}</button></div>
   </form>`);
+  const bankF = $('#bankF');
+  const syncBank = () => {
+    const on = $('#payBy').value === 'debit';
+    bankF.hidden = !on;
+    ['bank_name', 'bank_holder', 'bank_account'].forEach((n) => (bankF.querySelector(`[name=${n}]`).required = on && !m));
+  };
+  $('#payBy').onchange = syncBank; syncBank();
   $('#cl').onclick = () => (m ? memberDialog(m.id) : closeDlg());
   $('#mF').onsubmit = async (e) => {
     e.preventDefault();
     const f = formData(e.target);
-    const row = {
-      gym_id: S.gym.id, name: f.name.trim(), member_no: f.member_no.trim(), phone: f.phone.trim() || null, email: f.email.trim() || null,
-      branch_id: f.branch_id || null, plan: f.plan.trim() || null, fee: f.fee === '' ? null : +f.fee, period_months: +f.period_months,
-      next_due: f.next_due || null, status: f.status, notes: f.notes.trim() || null, pay_ref: f.pay_ref.trim() || null,
-    };
-    if (f.unlink) row.user_id = null;
-    if (m) await q(sb.from('gym_members').update(row).eq('id', m.id));
-    else {
-      const r = await q(sb.from('gym_members').insert(row).select('id').single());
-      m = { id: r.id };
-    }
-    toast('Saved.');
-    await memberDialog(m.id);
-    if (S.tab === 'members') membersView();
+    const btn = e.target.querySelector('button.btn:not(.ghost):not(.bad)'); btn.disabled = true;
+    try {
+      const row = {
+        gym_id: S.gym.id, name: f.name.trim(), member_no: f.member_no.trim(), phone: f.phone.trim() || null, email: f.email.trim() || null,
+        branch_id: f.branch_id || null, plan: f.plan.trim() || null, fee: f.fee === '' ? null : +f.fee, period_months: +f.period_months,
+        next_due: f.next_due || null, status: f.status, notes: f.notes.trim() || null,
+        pay_method: f.pay_method || null, pay_ref: f.pay_ref.trim() || (f.pay_method === 'debit' ? f.member_no.trim() : null),
+      };
+      if (!m) Object.assign(row, { consent_at: new Date().toISOString(), consent_by: S.session.user.id });
+      if (f.unlink) row.user_id = null;
+      const debit = f.pay_method === 'debit';
+      const priv = {
+        id_number: f.id_number.trim() || null, dob: f.dob || null, address: f.address.trim() || null,
+        emergency_name: f.emergency_name.trim() || null, emergency_phone: f.emergency_phone.trim() || null,
+        bank_name: debit ? f.bank_name.trim() || null : null, bank_holder: debit ? f.bank_holder.trim() || null : null,
+        bank_account: debit ? f.bank_account.trim() || null : null, bank_branch: debit ? f.bank_branch.trim() || null : null,
+      };
+      let id = m?.id;
+      if (m) await q(sb.from('gym_members').update(row).eq('id', m.id));
+      else id = (await q(sb.from('gym_members').insert(row).select('id').single())).id;
+      if (m || Object.values(priv).some(Boolean)) await q(sb.from('gym_member_private').upsert({ member_id: id, gym_id: S.gym.id, ...priv, updated_at: new Date().toISOString() }));
+      for (const [kind, file] of [['id', e.target.idf?.files?.[0]], ['selfie', e.target.sff?.files?.[0]]]) {
+        if (!file) continue;
+        const path = `${S.gym.id}/${id}/${kind}.jpg`;
+        const { error } = await sb.storage.from(ID_BUCKET).upload(path, await shrink(file), { contentType: 'image/jpeg', upsert: true });
+        if (error) { toast('Member saved, but a photo did not upload: ' + error.message, true); continue; }
+        await q(sb.rpc('gym_save_identity', { p_member: id, p_id_photo: kind === 'id' ? path : null, p_selfie: kind === 'selfie' ? path : null }));
+      }
+      toast('Saved.');
+      await memberDialog(id);
+      if (S.tab === 'members') membersView();
+    } finally { btn.disabled = false; }
   };
   $('#delM')?.addEventListener('click', async () => {
     if (!confirm(`Delete ${m.name} and all their payments and visits? To keep the history, set the status to Cancelled instead.`)) return;
