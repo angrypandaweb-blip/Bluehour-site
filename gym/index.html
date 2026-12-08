@@ -294,6 +294,7 @@ async function loadGym(id) {
     ['classes', 'Classes'],
     ['members', 'Members'],
     can.money() && ['payments', 'Payments'],
+    can.members() && ['news', 'News'],
     ['team', 'Team'],
     can.owner() && ['settings', 'Gym settings'],
   ].filter(Boolean);
@@ -310,7 +311,7 @@ function show(tab) {
   stopScan();
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   $('#main').innerHTML = '<p class="mute">Loading…</p>';
-  ({ desk: deskView, classes: classesView, members: membersView, payments: paymentsView, team: teamView, settings: settingsView })[tab]().catch((e) => {
+  ({ desk: deskView, classes: classesView, members: membersView, payments: paymentsView, news: newsView, team: teamView, settings: settingsView })[tab]().catch((e) => {
     console.error(e);
     $('#main').innerHTML = `<div class="card"><h3>Something went wrong</h3><p class="mute">${esc(nice(e))}</p><button class="btn ghost" onclick="location.reload()">Reload</button></div>`;
   });
@@ -503,7 +504,10 @@ function classDialog(c = null) {
       location: f.location.trim() || null, notes: f.notes.trim() || null, active: c ? !!f.active : true,
     };
     if (c) await q(sb.from('gym_classes').update(row).eq('id', c.id));
-    else await q(sb.from('gym_classes').insert(row));
+    else {
+      const r = await q(sb.from('gym_classes').insert(row).select('id').single());
+      notify('class', r.id);
+    }
     closeDlg(); toast('Saved.'); show('classes');
   };
   $('#delC')?.addEventListener('click', async () => {
@@ -702,6 +706,39 @@ async function paymentsView() {
   $('#mon').onchange = (e) => { payMonth = e.target.value; show('payments'); };
   $('#expP').onclick = () => csv(`${S.gym.name} payments ${payMonth}.csv`, [['Date', 'Member', 'Member number', 'Branch', 'Amount', 'How', 'Note', 'Online ref'], ...list.map((p) => [p.paid_on, p.gym_members?.name, p.gym_members?.member_no, branchName(p.gym_members?.branch_id), p.amount, p.method, p.note, p.ref])]);
   document.querySelectorAll('[data-m]').forEach((tr) => (tr.onclick = () => memberDialog(tr.dataset.m)));
+}
+
+/* ---------- News ---------- */
+/** Push notification to the gym's members about a new class or post. Fails quietly if push isn't set up. */
+async function notify(kind, id) {
+  try { await sb.functions.invoke('gym-pay', { body: { action: 'notify', gym_id: S.gym.id, kind, id } }); } catch {}
+}
+async function newsView() {
+  const posts = await q(sb.from('gym_posts').select('*').eq('gym_id', S.gym.id).order('created_at', { ascending: false }).limit(30));
+  $('#main').innerHTML = `<div class="grid">
+  <div class="card"><h2>Post an update</h2>
+    <p class="mute small">Members see it in My gym in the BlueHour app and get a notification.</p>
+    <form id="nF">
+      <div class="f"><label>Headline</label><input name="title" required maxlength="80" placeholder="New spin bikes are in!"></div>
+      <div class="f"><label>Message (optional)</label><textarea name="body" rows="4" maxlength="1000"></textarea></div>
+      <div class="f"><label>For</label><select name="branch">${branchOptions(S.myBranch || '', !S.myBranch)}</select></div>
+      <button class="btn">Post and notify members</button>
+    </form></div>
+  <div class="card"><h2>Recent posts</h2>
+    ${posts.length ? `<table>${posts.map((p) => `<tr><td><b>${esc(p.title)}</b>${p.body ? `<div class="small" style="white-space:pre-wrap">${esc(p.body)}</div>` : ''}<div class="mute small">${fmtDate(p.created_at)} · ${esc(branchName(p.branch_id))}</div></td>${can.manage() ? `<td><button class="btn bad sm" data-dn="${p.id}">×</button></td>` : ''}</tr>`).join('')}</table>` : '<p class="empty">Nothing posted yet. Posts show in the app for 60 days.</p>'}
+  </div></div>`;
+  $('#nF').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = formData(e.target);
+    const btn = e.target.querySelector('.btn'); btn.disabled = true;
+    try {
+      const r = await q(sb.from('gym_posts').insert({ gym_id: S.gym.id, branch_id: f.branch || null, title: f.title.trim(), body: f.body.trim() || null, created_by: S.session.user.id }).select('id').single());
+      await notify('post', r.id);
+      toast('Posted. Members get a notification.');
+      show('news');
+    } finally { btn.disabled = false; }
+  };
+  document.querySelectorAll('[data-dn]').forEach((b) => (b.onclick = async () => { if (!confirm('Delete this post?')) return; await q(sb.from('gym_posts').delete().eq('id', b.dataset.dn)); show('news'); }));
 }
 
 /* ---------- Team ---------- */
