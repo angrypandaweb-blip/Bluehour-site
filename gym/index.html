@@ -616,7 +616,7 @@ async function memberEdit(m, members = []) {
   openDlg(`<h2>${m ? 'Edit member' : 'Add a member'}</h2>
   <form id="mF"><div class="fields">
     <div class="f"><label>Full name${m ? '' : ' (as on their ID)'}</label><input name="name" required maxlength="80" value="${esc(m?.name)}"></div>
-    <div class="f"><label>Member number</label><input name="member_no" required maxlength="40" value="${esc(m?.member_no || nextMemberNo(members))}"></div>
+    <div class="f"><label>Member number${m ? '' : ' (leave empty for automatic)'}</label><input name="member_no" ${m ? 'required' : ''} maxlength="40" value="${esc(m?.member_no || '')}" placeholder="Automatic: ${esc(nextMemberNo(members))}"></div>
     <div class="f"><label>Mobile</label><input name="phone" type="tel" maxlength="40" value="${esc(m?.phone)}" ${m ? '' : 'required'}></div>
     <div class="f"><label>Email</label><input name="email" type="email" maxlength="120" value="${esc(m?.email)}" ${m ? '' : 'required'}></div>
     <div class="f"><label>${lab('id_number', 'ID or passport number')}</label><input name="id_number" maxlength="40" value="${esc(pv.id_number)}" ${req('id_number')}></div>
@@ -665,7 +665,7 @@ async function memberEdit(m, members = []) {
         gym_id: S.gym.id, name: f.name.trim(), member_no: f.member_no.trim(), phone: f.phone.trim() || null, email: f.email.trim() || null,
         branch_id: f.branch_id || null, plan: f.plan.trim() || null, fee: f.fee === '' ? null : +f.fee, period_months: +f.period_months,
         next_due: f.next_due || null, status: f.status, notes: f.notes.trim() || null,
-        pay_method: f.pay_method || null, pay_ref: f.pay_ref.trim() || (f.pay_method === 'debit' ? f.member_no.trim() : null),
+        pay_method: f.pay_method || null, pay_ref: f.pay_ref.trim() || (f.pay_method === 'debit' ? f.member_no.trim() || null : null),
       };
       if (!m) Object.assign(row, { consent_at: new Date().toISOString(), consent_by: S.session.user.id });
       if (f.unlink) row.user_id = null;
