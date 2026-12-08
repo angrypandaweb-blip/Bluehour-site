@@ -548,17 +548,45 @@ async function membersView() {
     document.querySelectorAll('[data-m]').forEach((tr) => (tr.onclick = () => memberDialog(tr.dataset.m)));
     document.querySelectorAll('#mFilt .chip').forEach((b) => b.classList.toggle('on', b.dataset.f === memberFilter));
   };
-  $('#main').innerHTML = `<div class="card">
+  const reqs = can.members() ? (await sb.from('gym_join_requests').select('*').eq('gym_id', S.gym.id).eq('status', 'pending').order('created_at').then((x) => x.data || [], () => [])).filter(inBranch) : [];
+  const free = members.filter((m) => !m.user_id);
+  const matchOf = (r) => (r.member_no && free.find((m) => m.member_no.toUpperCase() === r.member_no.toUpperCase())) || ((x) => (x.length === 1 ? x[0] : null))(free.filter((m) => m.name.trim().toLowerCase() === r.name.trim().toLowerCase()));
+  $('#main').innerHTML = `${reqs.length ? `<div class="card" id="reqs"><h2>Join requests <span class="pill warn">${reqs.length}</span></h2>
+    <table>${reqs.map((r) => { const m = matchOf(r); return `<tr><td><b>${esc(r.name)}</b><div class="mute small">${r.kind === 'new' ? 'Wants to become a member' : `Says they're a member${r.member_no ? ', number ' + esc(r.member_no) : ''}`}${S.branches.length > 1 ? ' · ' + esc(branchName(r.branch_id)) : ''}</div>
+      <div class="mute small">${[r.phone, r.email].filter(Boolean).map(esc).join(' · ')}</div>
+      ${r.kind === 'new' ? `<div class="small">${[r.id_number && 'ID / passport: ' + esc(r.id_number), r.dob && 'Born: ' + fmtDate(r.dob), r.address && 'Address: ' + esc(r.address), r.emergency_name && 'Emergency: ' + esc(r.emergency_name) + ' ' + esc(r.emergency_phone || '')].filter(Boolean).join('<br>')}</div>${r.id_photo || r.selfie ? `<div class="idph" data-ph="${r.id}"></div>` : ''}` : ''}
+      ${m ? `<div class="small" style="color:var(--ok)">Matches #${esc(m.member_no)} ${esc(m.name)}</div>` : r.kind === 'existing' ? '<div class="small" style="color:var(--warn)">No matching member. Approving adds them as new.</div>' : ''}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="btn sm" data-ok="${r.id}" data-mm="${m ? m.id : ''}">${m ? 'Link to #' + esc(m.member_no) : 'Approve'}</button> <button class="btn ghost sm" data-no="${r.id}">Decline</button></td></tr>`; }).join('')}</table>
+    <p class="mute small">After approving a new member, open them to set their plan, fee and due date.</p></div>` : ''}<div class="card">
     <div class="row" style="margin-bottom:10px"><h2 style="margin:0" class="sp">Members <span class="pill">${members.filter((m) => m.status !== 'cancelled').length}</span></h2>
       ${can.members() ? '<button class="btn" id="addM">Add member</button>' : ''}${can.money() ? '<button class="btn ghost" id="expM">Export</button>' : ''}</div>
     <input id="mSearch" placeholder="Search name, number, phone or email" value="${esc(memberSearch)}" style="margin-bottom:10px">
     <div class="chips" id="mFilt" style="margin-bottom:8px">${FILTERS.map(([k, l, fn]) => `<button class="chip" data-f="${k}">${l} <span class="mute">${members.filter(fn).length}</span></button>`).join('')}</div>
     <div id="mList"></div>
-    <p class="mute small" style="margin-top:12px">Members link the BlueHour app with gym code <b>${esc(S.gym.code)}</b> and their member number. Their card's QR code then works at the desk.</p>
+    <p class="mute small" style="margin-top:12px">Members find ${esc(S.gym.name)} in the BlueHour app's gym list and ask to join, or link straight away with gym code <b>${esc(S.gym.code)}</b>. Their card's QR code then works at the desk.</p>
   </div>`;
   $('#mSearch').oninput = (e) => { memberSearch = e.target.value; draw(); };
   $('#mFilt').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { memberFilter = b.dataset.f; draw(); } };
   $('#addM')?.addEventListener('click', () => memberEdit(null, members));
+  document.querySelectorAll('[data-ok]').forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    const id = await q(sb.rpc('gym_answer_join', { p_request: b.dataset.ok, p_approve: true, p_member: b.dataset.mm || null }));
+    toast('Approved. They can now use the app with your gym.');
+    await membersView();
+    if (id) memberDialog(id);
+  }));
+  reqs.forEach(async (r) => {
+    const el = document.querySelector(`[data-ph="${r.id}"]`); if (!el) return;
+    const [a, b] = await Promise.all([idUrl(r.id_photo), idUrl(r.selfie)]);
+    el.innerHTML = [a && `<figure><a href="${esc(a)}" target="_blank" rel="noopener"><img src="${esc(a)}" alt="ID" style="width:150px;height:96px"></a><figcaption>ID</figcaption></figure>`, b && `<figure><a href="${esc(b)}" target="_blank" rel="noopener"><img src="${esc(b)}" alt="Selfie" style="width:96px;height:96px"></a><figcaption>Selfie</figcaption></figure>`].filter(Boolean).join('');
+  });
+  document.querySelectorAll('[data-no]').forEach((b) => (b.onclick = async () => {
+    if (!confirm('Decline this request? They will see that the gym did not approve it.')) return;
+    const r = reqs.find((x) => x.id === b.dataset.no);
+    await sb.storage.from(ID_BUCKET).remove([r?.id_photo, r?.selfie].filter(Boolean)).catch(() => {});
+    await q(sb.rpc('gym_answer_join', { p_request: b.dataset.no, p_approve: false }));
+    membersView();
+  }));
   $('#expM')?.addEventListener('click', () => csv(`${S.gym.name} members ${t}.csv`, [['Name', 'Member number', 'Branch', 'Email', 'Phone', 'Plan', 'Fee', 'Every (months)', 'Next due', 'Status', 'Joined', 'On app'],
     ...members.map((m) => [m.name, m.member_no, branchName(m.branch_id), m.email, m.phone, m.plan, m.fee, m.period_months, m.next_due, m.status, m.joined_on, m.user_id ? 'yes' : ''])]));
   draw();
@@ -697,6 +725,7 @@ async function memberDialog(id) {
       <button class="btn ghost" id="ciBtn">Check in now</button>
     </div>
     ${can.money() ? `<h3>Payments</h3>${pays.length ? `<table>${pays.map((p) => `<tr><td>${fmtDate(p.paid_on)}</td><td>${money(p.amount)}</td><td class="mute small">${esc(p.method)}${p.note ? ' · ' + esc(p.note) : ''}</td>${can.manage() ? `<td><button class="btn bad sm" data-dp="${p.id}" title="Delete this payment">×</button></td>` : ''}</tr>`).join('')}</table>` : '<p class="empty">No payments recorded yet.</p>'}` : ''}
+    ${can.members() ? '<div id="privBox"></div>' : ''}
     ${can.members() ? '<div id="idBox"></div>' : ''}
     <h3 style="margin-top:14px">Recent visits</h3>
     ${visits.length ? `<p class="small">${visits.map((v) => fmtDate(v.at)).join(' · ')}</p>` : '<p class="empty">No visits yet.</p>'}
@@ -704,6 +733,9 @@ async function memberDialog(id) {
   $('#cl').onclick = closeDlg;
   $('#editBtn')?.addEventListener('click', () => memberEdit(m));
   if ($('#idBox')) idSection(m, $('#idBox')).catch(() => {});
+  if ($('#privBox')) sb.from('gym_member_private').select('*').eq('member_id', m.id).maybeSingle().then(({ data: p }) => {
+    if (p) $('#privBox').innerHTML = `<h3 style="margin-top:14px">Personal details</h3><p class="small">${[p.id_number && 'ID / passport: ' + esc(p.id_number), p.dob && 'Born: ' + fmtDate(p.dob), p.address && 'Address: ' + esc(p.address), p.emergency_name && 'Emergency contact: ' + esc(p.emergency_name) + ' ' + esc(p.emergency_phone || '')].filter(Boolean).join('<br>')}</p>`;
+  }, () => {});
   $('#payBtn')?.addEventListener('click', () => payDialog(m));
   $('#ciBtn').onclick = async () => { await q(sb.rpc('gym_desk_checkin', { p_gym: S.gym.id, p_code: m.member_no, p_branch: S.branch || S.myBranch || null })); toast(`${m.name} checked in.`); memberDialog(id); };
   $('#linkBtn')?.addEventListener('click', async () => {
@@ -1008,28 +1040,29 @@ async function notify(kind, id) {
 async function newsView() {
   const posts = await q(sb.from('gym_posts').select('*').eq('gym_id', S.gym.id).order('created_at', { ascending: false }).limit(30));
   $('#main').innerHTML = `<div class="grid">
-  <div class="card"><h2>Post an update</h2>
-    <p class="mute small">Members see it in My gym in the BlueHour app and get a notification.</p>
+  ${can.manage() ? `<div class="card"><h2>Send a notification</h2>
+    <p class="mute small">Sent as a push notification to the BlueHour app. Members also see it in My gym for 60 days.</p>
     <form id="nF">
+      <div class="f"><label>Send to</label><select name="audience"><option value="members">All members</option><option value="staff">Staff only</option><option value="everyone">Everyone (members and staff)</option></select></div>
       <div class="f"><label>Headline</label><input name="title" required maxlength="80" placeholder="New spin bikes are in!"></div>
       <div class="f"><label>Message (optional)</label><textarea name="body" rows="4" maxlength="1000"></textarea></div>
-      <div class="f"><label>For</label><select name="branch">${branchOptions(S.myBranch || '', !S.myBranch)}</select></div>
-      <button class="btn">Post and notify members</button>
-    </form></div>
+      <div class="f"><label>Branch</label><select name="branch">${branchOptions(S.myBranch || '', !S.myBranch)}</select></div>
+      <button class="btn">Send notification</button>
+    </form></div>` : '<div class="card"><p class="mute">Owners and admins can send notifications to members and staff here.</p></div>'}
   <div class="card"><h2>Recent posts</h2>
-    ${posts.length ? `<table>${posts.map((p) => `<tr><td><b>${esc(p.title)}</b>${p.body ? `<div class="small" style="white-space:pre-wrap">${esc(p.body)}</div>` : ''}<div class="mute small">${fmtDate(p.created_at)} · ${esc(branchName(p.branch_id))}</div></td>${can.manage() ? `<td><button class="btn bad sm" data-dn="${p.id}">×</button></td>` : ''}</tr>`).join('')}</table>` : '<p class="empty">Nothing posted yet. Posts show in the app for 60 days.</p>'}
+    ${posts.length ? `<table>${posts.map((p) => `<tr><td><b>${esc(p.title)}</b>${p.body ? `<div class="small" style="white-space:pre-wrap">${esc(p.body)}</div>` : ''}<div class="mute small">${fmtDate(p.created_at)} · ${esc(branchName(p.branch_id))} · ${p.audience === 'staff' ? 'Staff only' : p.audience === 'everyone' ? 'Everyone' : 'Members'}</div></td>${can.manage() ? `<td><button class="btn bad sm" data-dn="${p.id}">×</button></td>` : ''}</tr>`).join('')}</table>` : '<p class="empty">Nothing posted yet. Posts show in the app for 60 days.</p>'}
   </div></div>`;
-  $('#nF').onsubmit = async (e) => {
+  $('#nF')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = formData(e.target);
     const btn = e.target.querySelector('.btn'); btn.disabled = true;
     try {
-      const r = await q(sb.from('gym_posts').insert({ gym_id: S.gym.id, branch_id: f.branch || null, title: f.title.trim(), body: f.body.trim() || null, created_by: S.session.user.id }).select('id').single());
+      const r = await q(sb.from('gym_posts').insert({ gym_id: S.gym.id, branch_id: f.branch || null, title: f.title.trim(), body: f.body.trim() || null, created_by: S.session.user.id, audience: f.audience }).select('id').single());
       await notify('post', r.id);
-      toast('Posted. Members get a notification.');
+      toast(f.audience === 'staff' ? 'Sent to your team.' : f.audience === 'everyone' ? 'Sent to members and your team.' : 'Sent to members.');
       show('news');
     } finally { btn.disabled = false; }
-  };
+  });
   document.querySelectorAll('[data-dn]').forEach((b) => (b.onclick = async () => { if (!confirm('Delete this post?')) return; await q(sb.from('gym_posts').delete().eq('id', b.dataset.dn)); show('news'); }));
 }
 
@@ -1114,6 +1147,7 @@ function staffDialog(s) {
 }
 
 /* ---------- Settings (owner) ---------- */
+const JOIN_FIELDS = [['id_number', 'ID or passport number'], ['dob', 'Date of birth'], ['address', 'Home address'], ['emergency', 'Emergency contact'], ['id_photo', 'Photo of ID'], ['selfie', 'Selfie']];
 async function settingsView() {
   const g = (S.gym = await q(sb.from('gyms').select('*').eq('id', S.gym.id).single()));
   S.branches = await q(sb.from('gym_branches').select('*').eq('gym_id', g.id).order('created_at'));
@@ -1122,6 +1156,9 @@ async function settingsView() {
     <div class="code">${esc(g.code)}</div>
     <p class="mute small">Members open BlueHour, go to Train › My gym › Link my gym, and enter this code with their member number. They then see your classes, can book, and their card's QR code works at your desk.</p>
     <button class="btn ghost sm" id="shareCode">Share with members</button>
+    ${can.owner() ? `<label class="row small" style="margin-top:12px;cursor:pointer;flex-wrap:nowrap"><input type="checkbox" id="listed" ${g.listed !== false ? 'checked' : ''} style="width:auto"> Show ${esc(g.name)} in the app's gym list, so people can ask to join or sign up</label>` : ''}
+    ${can.owner() ? `<p class="small" style="margin:14px 0 4px"><b>App sign-up asks for</b> (name, mobile and email are always required). Untick to make a field optional:</p>
+      <div class="row small" id="joinReq">${JOIN_FIELDS.map(([k, l]) => `<label style="cursor:pointer"><input type="checkbox" data-jf="${k}" ${(g.join_optional || []).includes(k) ? '' : 'checked'} style="width:auto"> ${l}</label>`).join('')}</div>` : ''}
   </div>
   <div class="card"><h2>Gym details</h2>
     <form id="gF"><div class="f"><label>Gym name</label><input name="name" required maxlength="80" value="${esc(g.name)}"></div>
@@ -1141,6 +1178,11 @@ async function settingsView() {
   </div>
   <div class="card"><h2>Delete gym</h2><p class="mute small">Removes the gym, every branch, class, member, payment and visit. This can't be undone.</p><button class="btn bad" id="delG">Delete ${esc(g.name)}</button></div>
   </div>`;
+  $('#joinReq')?.addEventListener('change', async () => {
+    const optional = [...document.querySelectorAll('[data-jf]')].filter((x) => !x.checked).map((x) => x.dataset.jf);
+    await q(sb.from('gyms').update({ join_optional: optional }).eq('id', g.id)); toast('Saved.');
+  });
+  $('#listed')?.addEventListener('change', async (e) => { await q(sb.from('gyms').update({ listed: e.target.checked }).eq('id', g.id)); toast(e.target.checked ? 'Shown in the gym list.' : 'Hidden from the gym list. The code still works.'); });
   $('#shareCode').onclick = () => share(`Link your ${g.name} membership in the BlueHour app: Train › My gym › Link my gym, gym code ${g.code}.`);
   $('#gF').onsubmit = async (e) => {
     e.preventDefault();
