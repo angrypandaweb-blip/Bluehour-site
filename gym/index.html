@@ -114,7 +114,9 @@ function toast(msg, bad = false) {
   const t = document.createElement('div');
   t.className = 'toast' + (bad ? ' bad' : '');
   t.textContent = msg;
-  document.body.append(t);
+  // A modal dialog sits above everything else, so put the message inside it when one is open.
+  const d = document.getElementById('dlg');
+  (d?.open ? d : document.body).append(t);
   clearTimeout(toastT);
   toastT = setTimeout(() => t.remove(), bad ? 6000 : 3000);
 }
@@ -440,7 +442,16 @@ async function bookingsDialog(c, day) {
     ${rows.length ? `<table>${rows.map((b) => `<tr><td>${esc(b.gym_members?.name)}<div class="mute small">#${esc(b.gym_members?.member_no)}</div></td><td>${came.some((v) => v.member_id === b.member_id) ? '<span class="pill ok">Here</span>' : day === today() ? `<button class="btn sm" data-in="${esc(b.gym_members?.member_no)}">Check in</button>` : ''}</td><td><button class="btn bad sm" data-x="${b.id}">Remove</button></td></tr>`).join('')}</table>` : '<p class="empty">No bookings yet.</p>'}
     <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn ghost" id="cl">Close</button></div>`);
   $('#cl').onclick = closeDlg;
-  document.querySelectorAll('[data-in]').forEach((b) => (b.onclick = async () => { await q(sb.rpc('gym_desk_checkin', { p_gym: S.gym.id, p_code: b.dataset.in, p_branch: c.branch_id, p_class: c.id })); bookingsDialog(c, day); }));
+  document.querySelectorAll('[data-in]').forEach((b) => (b.onclick = async () => {
+    b.disabled = true; b.textContent = 'Checking…';
+    let r;
+    try { r = await q(sb.rpc('gym_desk_checkin', { p_gym: S.gym.id, p_code: b.dataset.in, p_branch: c.branch_id, p_class: c.id })); }
+    catch { b.disabled = false; b.textContent = 'Check in'; return; }
+    await bookingsDialog(c, day);
+    if (r.status !== 'active') toast(`${r.name}: membership ${r.status}. Not checked in.`, true);
+    else if (!r.counted) toast(`${r.name} was checked in less than 2 minutes ago. Try again in a moment.`, true);
+    else toast(r.overdue ? `${r.name} checked in, but payment is overdue (due ${fmtDate(r.next_due)}).` : `${r.name} checked in.`, !!r.overdue);
+  }));
   document.querySelectorAll('[data-x]').forEach((b) => (b.onclick = async () => { if (!confirm('Remove this booking?')) return; await q(sb.from('gym_bookings').delete().eq('id', b.dataset.x)); bookingsDialog(c, day); }));
 }
 
