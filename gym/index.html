@@ -330,22 +330,25 @@ function memberStatus(m) {
   if (m.next_due <= addDays(t, 7)) return [`Due ${fmtDate(m.next_due)}`, 'warn'];
   return ['Paid up', 'ok'];
 }
-// Big full-screen "Welcome, name" on the scanning device after a check-in. Tap or wait 1.5 seconds to close.
-function welcomeScreen(r, className) {
-  document.getElementById('welcome')?.remove();
-  const w = document.createElement('div');
-  w.id = 'welcome';
-  w.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:linear-gradient(160deg,#ff4d5e,#7a1030 60%,#050a18);color:#fff;cursor:pointer';
-  const first = String(r.name || '').trim().split(/\s+/)[0] || 'friend';
-  w.innerHTML = `<div style="font-size:clamp(20px,5vw,32px);opacity:.85">Welcome</div>
-    <div style="font-size:clamp(44px,13vw,110px);font-weight:800;line-height:1.05">${esc(first)}!</div>
-    <div style="font-size:clamp(20px,5vw,34px)">Enjoy your ${className ? esc(className) + ' class' : 'workout'}</div>
-    <div style="font-size:clamp(16px,4vw,24px);opacity:.9;margin-top:8px">💧 Remember to keep hydrated</div>
-    ${r.overdue ? `<div style="margin-top:14px;font-size:15px;background:#0006;padding:6px 12px;border-radius:8px">Payment overdue</div>` : ''}`;
-  (document.getElementById('dlg')?.open ? document.getElementById('dlg') : document.body).append(w);
-  const close = () => w.remove();
-  w.onclick = close;
-  setTimeout(close, 1500);
+// Scanner sounds: one ping when checked in, ping-ping when not.
+let audio;
+function ping(ok) {
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume?.();
+    const beep = (at, freq) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.5, at + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.25);
+      o.connect(g).connect(audio.destination);
+      o.start(at); o.stop(at + 0.26);
+    };
+    const t = audio.currentTime + 0.01;
+    if (ok) beep(t, 1320);
+    else { beep(t, 660); beep(t + 0.3, 660); }
+  } catch {}
 }
 const statusPill = (m) => { const [l, c] = memberStatus(m); return `<span class="pill ${c}">${esc(l)}</span>`; };
 
@@ -440,8 +443,10 @@ async function deskView() {
     ${vis.length ? `<table><tr><th>Time</th><th>Member</th><th class="hide-m">Number</th><th>Class</th></tr>${vis.map((v) => `<tr><td>${fmtTime(v.at)}</td><td>${esc(v.gym_members?.name)}</td><td class="hide-m">${esc(v.gym_members?.member_no)}</td><td class="mute">${esc(classes.find((c) => c.id === v.class_id)?.name || '')}</td></tr>`).join('')}</table>` : '<p class="empty">Nobody yet today.</p>'}
   </div>`;
   const doCheckin = async (code) => {
-    const r = await q(sb.rpc('gym_desk_checkin', { p_gym: S.gym.id, p_code: code, p_branch: S.branch || S.myBranch || null, p_class: $('#ciClass').value || null }));
-    if (r.status === 'active' && r.counted) welcomeScreen(r, r.class_name || ($('#ciClass').value ? $('#ciClass').selectedOptions[0]?.textContent.replace(/ \d\d:\d\d$/, '') : ''));
+    let r;
+    try { r = await q(sb.rpc('gym_desk_checkin', { p_gym: S.gym.id, p_code: code, p_branch: S.branch || S.myBranch || null, p_class: $('#ciClass').value || null })); }
+    catch (e) { ping(false); throw e; }
+    ping(r.status === 'active' && r.counted);
     const cls = r.status !== 'active' ? 'bad' : r.overdue ? 'warn' : 'ok';
     const msg = r.status !== 'active' ? `Membership ${r.status}. Not checked in.` : r.overdue ? `Checked in, but payment is overdue (due ${fmtDate(r.next_due)}).` : r.counted ? 'Checked in. Welcome!' : 'Already checked in a moment ago.';
     $('#ciOut').innerHTML = `<div class="result ${cls}"><div class="big">${esc(r.name)}</div><div>${esc(msg)}</div><div class="mute small">#${esc(r.member_no)}${r.plan ? ' · ' + esc(r.plan) : ''} · ${r.visits_month} visits this month</div>
@@ -457,8 +462,10 @@ async function deskView() {
       $('#ciOut .result')?.insertBefore(box, $('#ciOut .result .row'));
     }
   };
-  $('#scanBtn').onclick = () => startScan(doCheckin);
-  $('#ciF').onsubmit = async (e) => { e.preventDefault(); const f = e.target; try { await doCheckin(f.code.value); } finally { f.reset(); f.code.focus(); } };
+  // Phones only allow sound after a tap, so get the speaker ready on the tap.
+  const unlockAudio = () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch {} };
+  $('#scanBtn').onclick = () => { unlockAudio(); startScan(doCheckin); };
+  $('#ciF').onsubmit = async (e) => { e.preventDefault(); unlockAudio(); const f = e.target; try { await doCheckin(f.code.value); } finally { f.reset(); f.code.focus(); } };
   document.querySelectorAll('[data-cls]').forEach((tr) => (tr.onclick = () => bookingsDialog(classes.find((c) => c.id === tr.dataset.cls), t)));
 }
 
