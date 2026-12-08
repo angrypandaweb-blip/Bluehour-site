@@ -355,7 +355,15 @@ const statusPill = (m) => { const [l, c] = memberStatus(m); return `<span class=
 
 /* ---------- Check-in (front desk) ---------- */
 let stream = null, scanning = false;
+// Keep the screen on while the scanner runs (a locked phone switches the camera off).
+let wake = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => (wake = null)); } } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (scanning && document.visibilityState === 'visible') keepAwake(); });
 function stopScan() {
+  wake?.release().catch(() => {}); wake = null;
+  const n = document.getElementById('awakeNote'); if (n) n.hidden = true;
   scanning = false;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
@@ -376,6 +384,8 @@ async function startScan(onCode) {
   v.srcObject = stream;
   await v.play();
   scanning = true;
+  keepAwake();
+  const n = document.getElementById('awakeNote'); if (n) n.hidden = false;
   const b = document.getElementById('scanBtn'); if (b) b.textContent = 'Stop camera';
   let detect;
   if ('BarcodeDetector' in window) {
@@ -430,6 +440,7 @@ async function deskView() {
         <select id="ciClass" style="width:auto"><option value="">General visit</option>${todays.map((c) => `<option value="${c.id}">${esc(c.name)} ${c.time}</option>`).join('')}</select>
       </div>
       <video id="cam" hidden playsinline muted></video>
+      <p id="awakeNote" class="mute small" hidden>🔆 The screen stays on while scanning. Keep the phone on a charger at the desk.</p>
       <form id="ciF" class="row" style="margin-top:10px"><input name="code" placeholder="Member number" autocomplete="off" class="sp" required><button class="btn ghost">Check in</button></form>
       <div id="ciOut"></div>
     </div>
