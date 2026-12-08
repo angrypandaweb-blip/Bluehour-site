@@ -361,7 +361,53 @@ async function keepAwake() {
   try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => (wake = null)); } } catch {}
 }
 document.addEventListener('visibilitychange', () => { if (scanning && document.visibilityState === 'visible') keepAwake(); });
+
+// Dim the scanner after 30 seconds of quiet, to save battery. It brightens again when the phone is
+// lifted or moved, the screen is touched, or a card is scanned. The camera keeps scanning while dim.
+let dimTimer = null, lastMotion = null;
+function dimLayer() {
+  let d = document.getElementById('dim');
+  if (!d) {
+    d = document.createElement('div');
+    d.id = 'dim';
+    d.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;display:flex;align-items:flex-end;justify-content:center;padding-bottom:40px;color:#555;font-size:14px';
+    d.textContent = 'Scanner on. Lift the phone or show a card.';
+    d.addEventListener('pointerdown', (e) => { e.preventDefault(); undim(); });
+    document.body.append(d);
+  }
+  return d;
+}
+function undim() {
+  const d = document.getElementById('dim');
+  if (d) { d.style.opacity = '0'; d.style.pointerEvents = 'none'; }
+  clearTimeout(dimTimer);
+  if (scanning) dimTimer = setTimeout(() => { if (!scanning) return; const x = dimLayer(); x.style.opacity = '0.92'; x.style.pointerEvents = 'auto'; }, 30000);
+}
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x == null) return;
+  if (lastMotion) {
+    const moved = Math.abs(a.x - lastMotion.x) + Math.abs(a.y - lastMotion.y) + Math.abs(a.z - lastMotion.z);
+    if (moved > 1.5) undim();
+  }
+  lastMotion = { x: a.x, y: a.y, z: a.z };
+}
+async function startDimming() {
+  // iPhone asks once for permission to use motion; it has to come from a tap.
+  try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission(); } catch {}
+  window.addEventListener('devicemotion', onMotion);
+  ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, undim));
+  undim();
+}
+function stopDimming() {
+  clearTimeout(dimTimer);
+  window.removeEventListener('devicemotion', onMotion);
+  ['pointerdown', 'keydown'].forEach((t) => document.removeEventListener(t, undim));
+  document.getElementById('dim')?.remove();
+  lastMotion = null;
+}
 function stopScan() {
+  stopDimming();
   wake?.release().catch(() => {}); wake = null;
   const n = document.getElementById('awakeNote'); if (n) n.hidden = true;
   scanning = false;
@@ -385,6 +431,7 @@ async function startScan(onCode) {
   await v.play();
   scanning = true;
   keepAwake();
+  undim();
   const n = document.getElementById('awakeNote'); if (n) n.hidden = false;
   const b = document.getElementById('scanBtn'); if (b) b.textContent = 'Stop camera';
   let detect;
@@ -409,6 +456,7 @@ async function startScan(onCode) {
     if (code && !(code === last && Date.now() - lastAt < 5000)) {
       last = code; lastAt = Date.now();
       navigator.vibrate?.(80);
+      undim();
       try { await onCode(code); } catch {}
       lastAt = Date.now();
     }
@@ -440,7 +488,7 @@ async function deskView() {
         <select id="ciClass" style="width:auto"><option value="">General visit</option>${todays.map((c) => `<option value="${c.id}">${esc(c.name)} ${c.time}</option>`).join('')}</select>
       </div>
       <video id="cam" hidden playsinline muted></video>
-      <p id="awakeNote" class="mute small" hidden>🔆 The screen stays on while scanning. Keep the phone on a charger at the desk.</p>
+      <p id="awakeNote" class="mute small" hidden>🔆 The screen stays on while scanning and dims after 30 seconds. Lift the phone, touch the screen or show a card to brighten it. Keep the phone on a charger at the desk.</p>
       <form id="ciF" class="row" style="margin-top:10px"><input name="code" placeholder="Member number" autocomplete="off" class="sp" required><button class="btn ghost">Check in</button></form>
       <div id="ciOut"></div>
     </div>
@@ -481,7 +529,7 @@ async function deskView() {
   };
   // Phones only allow sound after a tap, so get the speaker ready on the tap.
   const unlockAudio = () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch {} };
-  $('#scanBtn').onclick = () => { unlockAudio(); startScan(doCheckin); };
+  $('#scanBtn').onclick = async () => { unlockAudio(); const on = scanning; if (!on) startDimming(); await startScan(doCheckin); if (!scanning) stopDimming(); };
   $('#ciF').onsubmit = async (e) => { e.preventDefault(); unlockAudio(); const f = e.target; try { await doCheckin(f.code.value); } finally { f.reset(); f.code.focus(); } };
   document.querySelectorAll('[data-cls]').forEach((tr) => (tr.onclick = () => bookingsDialog(classes.find((c) => c.id === tr.dataset.cls), t)));
 }
