@@ -338,8 +338,13 @@ function stopScan() {
   scanning = false;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
+  const v = document.getElementById('cam'); if (v) v.hidden = true;
+  const b = document.getElementById('scanBtn'); if (b) b.textContent = 'Scan QR code';
 }
+// The camera stays on after each scan and keeps waiting for the next member.
+// The same code is ignored for a few seconds so one card is not counted twice.
 async function startScan(onCode) {
+  if (scanning) return stopScan();
   const v = $('#cam');
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
@@ -350,6 +355,7 @@ async function startScan(onCode) {
   v.srcObject = stream;
   await v.play();
   scanning = true;
+  const b = document.getElementById('scanBtn'); if (b) b.textContent = 'Stop camera';
   let detect;
   if ('BarcodeDetector' in window) {
     const det = new BarcodeDetector({ formats: ['qr_code', 'code_128'] });
@@ -365,10 +371,16 @@ async function startScan(onCode) {
       return window.jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data;
     };
   }
+  let last = null, lastAt = 0;
   const loop = async () => {
-    if (!scanning) return;
+    if (!scanning || !document.body.contains(v)) return stopScan();
     const code = await detect().catch(() => null);
-    if (code) { stopScan(); v.hidden = true; navigator.vibrate?.(80); onCode(code); return; }
+    if (code && !(code === last && Date.now() - lastAt < 5000)) {
+      last = code; lastAt = Date.now();
+      navigator.vibrate?.(80);
+      try { await onCode(code); } catch {}
+      lastAt = Date.now();
+    }
     setTimeout(loop, 180);
   };
   loop();
@@ -415,8 +427,7 @@ async function deskView() {
     const cls = r.status !== 'active' ? 'bad' : r.overdue ? 'warn' : 'ok';
     const msg = r.status !== 'active' ? `Membership ${r.status}. Not checked in.` : r.overdue ? `Checked in, but payment is overdue (due ${fmtDate(r.next_due)}).` : r.counted ? 'Checked in. Welcome!' : 'Already checked in a moment ago.';
     $('#ciOut').innerHTML = `<div class="result ${cls}"><div class="big">${esc(r.name)}</div><div>${esc(msg)}</div><div class="mute small">#${esc(r.member_no)}${r.plan ? ' · ' + esc(r.plan) : ''} · ${r.visits_month} visits this month</div>
-      <div class="row" style="margin-top:10px"><button class="btn ghost sm" data-open="${r.id}">Open member</button><button class="btn sm" id="again">Scan next</button></div></div>`;
-    $('#again').onclick = () => startScan(doCheckin);
+      <div class="row" style="margin-top:10px"><button class="btn ghost sm" data-open="${r.id}">Open member</button></div></div>`;
     $('[data-open]').onclick = () => memberDialog(r.id);
     if (can.members() && r.id) {
       const mm = await sb.from('gym_members').select('selfie, id_verified_at').eq('id', r.id).maybeSingle().then((x) => x.data).catch(() => null);
@@ -429,7 +440,7 @@ async function deskView() {
     }
   };
   $('#scanBtn').onclick = () => startScan(doCheckin);
-  $('#ciF').onsubmit = async (e) => { e.preventDefault(); await doCheckin(e.target.code.value); e.target.reset(); };
+  $('#ciF').onsubmit = async (e) => { e.preventDefault(); const f = e.target; try { await doCheckin(f.code.value); } finally { f.reset(); f.code.focus(); } };
   document.querySelectorAll('[data-cls]').forEach((tr) => (tr.onclick = () => bookingsDialog(classes.find((c) => c.id === tr.dataset.cls), t)));
 }
 
