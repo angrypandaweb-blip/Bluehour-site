@@ -707,7 +707,8 @@ function shrink(file) {
       cv.toBlob((b) => (b ? res(b) : rej(new Error('Could not read the photo'))), 'image/jpeg', 0.75);
       URL.revokeObjectURL(img.src);
     };
-    img.onerror = () => rej(new Error('Could not read the photo'));
+    img.onerror = () => rej(new Error('This photo format can\'t be read. Try the camera again, or a JPG photo.'));
+    setTimeout(() => rej(new Error('The photo took too long to load. Try again.')), 20000);
     img.src = URL.createObjectURL(file);
   });
 }
@@ -735,18 +736,25 @@ async function idSection(m, el) {
     await q(sb.rpc('gym_delete_identity', { p_member: m.id }));
     toast('Photos deleted.'); again();
   });
-  el.querySelectorAll('input[data-kind]').forEach((inp) => inp.addEventListener('click', (e) => {
-    if (!confirm(`Only add ${m.name}'s ${inp.dataset.kind === 'id' ? 'ID photo' : 'selfie'} if they agree. They can delete it in the app or ask you to. Do they agree?`)) e.preventDefault();
-  }));
+  // Ask for consent after the photo is taken: a pop-up before opening the camera stops some phones from opening it.
   el.querySelectorAll('input[data-kind]').forEach((inp) => inp.addEventListener('change', async () => {
     const f = inp.files?.[0]; if (!f) return;
+    const kind = inp.dataset.kind;
+    inp.value = '';
+    if (!confirm(`Save ${m.name}'s ${kind === 'id' ? 'ID photo' : 'selfie'}? Only do this if they agree. They can delete it in the app or ask you to.`)) return;
+    const label = inp.closest('label'); const was = label?.firstChild?.textContent;
+    if (label?.firstChild) label.firstChild.textContent = 'Saving…';
     try {
-      const kind = inp.dataset.kind, path = `${m.gym_id}/${m.id}/${kind}.jpg`;
-      const { error } = await sb.storage.from(ID_BUCKET).upload(path, await shrink(f), { contentType: 'image/jpeg', upsert: true });
+      const path = `${m.gym_id}/${m.id}/${kind}.jpg`;
+      const blob = await shrink(f);
+      const { error } = await sb.storage.from(ID_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: true });
       if (error) throw error;
       await q(sb.rpc('gym_save_identity', { p_member: m.id, p_id_photo: kind === 'id' ? path : null, p_selfie: kind === 'selfie' ? path : null }));
-      toast('Photo saved.'); again();
-    } catch (e) { toast(e.message || String(e), true); }
+      toast(kind === 'id' ? 'ID photo saved. Check it again.' : 'Selfie saved. Check it again.'); again();
+    } catch (e) {
+      toast("Couldn't save the photo: " + (e.message || String(e)), true);
+      if (label?.firstChild && was) label.firstChild.textContent = was;
+    }
   }));
 }
 
