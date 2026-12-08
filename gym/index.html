@@ -568,6 +568,7 @@ function memberEdit(m, members = []) {
     <div class="f"><label>Email</label><input name="email" type="email" maxlength="120" value="${esc(m?.email)}"></div>
     <div class="f"><label>Home branch</label><select name="branch_id">${branchOptions(m?.branch_id || curBranch())}</select></div>
     <div class="f"><label>Plan</label><input name="plan" maxlength="60" value="${esc(m?.plan)}" placeholder="Monthly, Student, Family…"></div>
+    <div class="f"><label>Bank reference (debit order / EFT)</label><input name="pay_ref" maxlength="60" value="${esc(m?.pay_ref)}" placeholder="Empty = member number"></div>
     <div class="f"><label>Fee (${esc(S.gym.currency)})</label><input name="fee" type="number" step="0.01" min="0" value="${m?.fee ?? ''}"></div>
     <div class="f"><label>Billed every</label><select name="period_months">${[[1, 'Month'], [3, '3 months'], [6, '6 months'], [12, 'Year']].map(([v, l]) => `<option value="${v}" ${(m?.period_months || 1) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="f"><label>Next payment due</label><input name="next_due" type="date" value="${esc(m?.next_due || today())}"></div>
@@ -584,7 +585,7 @@ function memberEdit(m, members = []) {
     const row = {
       gym_id: S.gym.id, name: f.name.trim(), member_no: f.member_no.trim(), phone: f.phone.trim() || null, email: f.email.trim() || null,
       branch_id: f.branch_id || null, plan: f.plan.trim() || null, fee: f.fee === '' ? null : +f.fee, period_months: +f.period_months,
-      next_due: f.next_due || null, status: f.status, notes: f.notes.trim() || null,
+      next_due: f.next_due || null, status: f.status, notes: f.notes.trim() || null, pay_ref: f.pay_ref.trim() || null,
     };
     if (f.unlink) row.user_id = null;
     if (m) await q(sb.from('gym_members').update(row).eq('id', m.id));
@@ -702,10 +703,227 @@ async function paymentsView() {
     <div class="card"><h3>Overdue</h3>${overdue.length ? `<table>${overdue.map((m) => `<tr class="click" data-m="${m.id}"><td>${esc(m.name)}<div class="mute small">#${esc(m.member_no)}</div></td><td class="small">${fmtDate(m.next_due)}</td><td>${m.fee ? money(m.fee) : ''}</td></tr>`).join('')}</table>` : '<p class="empty">Nobody is overdue. 🎉</p>'}</div>
     <div class="card"><h3>Due this week</h3>${soon.length ? `<table>${soon.map((m) => `<tr class="click" data-m="${m.id}"><td>${esc(m.name)}<div class="mute small">#${esc(m.member_no)}</div></td><td class="small">${fmtDate(m.next_due)}</td><td>${m.fee ? money(m.fee) : ''}</td></tr>`).join('')}</table>` : '<p class="empty">Nothing due this week.</p>'}</div>
   </div>
+  <div class="card"><h3>Import a bank statement</h3>
+    <p class="mute small">Record debit orders and EFTs in one go. Download a statement from your online banking as CSV, OFX/QFX or CAMT.053 (any bank, any country), and choose it here. BlueHour matches each payment to a member by their bank reference or member number (or name), and you check before anything is saved. Importing the same statement twice never counts a payment twice.</p>
+    <label class="btn ghost" style="display:inline-block">Choose statement file<input type="file" id="bankFile" accept=".csv,.txt,.ofx,.qfx,.xml,.053" hidden></label>
+  </div>
   <div class="card"><h3>Received</h3>${list.length ? `<table><tr><th>Date</th><th>Member</th><th>Amount</th><th class="hide-m">How</th></tr>${list.map((p) => `<tr class="click" data-m="${p.member_id}"><td>${fmtDate(p.paid_on)}</td><td>${esc(p.gym_members?.name)}</td><td>${money(p.amount)}</td><td class="hide-m mute small">${esc(p.method)}</td></tr>`).join('')}</table>` : '<p class="empty">No payments this month.</p>'}</div>`;
   $('#mon').onchange = (e) => { payMonth = e.target.value; show('payments'); };
   $('#expP').onclick = () => csv(`${S.gym.name} payments ${payMonth}.csv`, [['Date', 'Member', 'Member number', 'Branch', 'Amount', 'How', 'Note', 'Online ref'], ...list.map((p) => [p.paid_on, p.gym_members?.name, p.gym_members?.member_no, branchName(p.gym_members?.branch_id), p.amount, p.method, p.note, p.ref])]);
   document.querySelectorAll('[data-m]').forEach((tr) => (tr.onclick = () => memberDialog(tr.dataset.m)));
+  $('#bankFile').onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    let lines;
+    try {
+      lines = readStatement(await file.text(), file.name).filter((l) => l.date && l.amount > 0);
+    } catch (err) {
+      return toast(err.message || "Couldn't read that file.", true);
+    }
+    if (!lines.length) return toast('No incoming payments found in that file.', true);
+    importDialog(lines, await all(() => sb.from('gym_members').select('*').eq('gym_id', S.gym.id).neq('status', 'cancelled')));
+  };
+}
+
+/* ---------- Bank statement import (CSV, OFX/QFX, CAMT.053) ---------- */
+const BANK = {
+  date: ['date', 'transaction date', 'posting date', 'posted date', 'value date', 'booking date', 'trans date', 'datum', 'buchungstag', 'valuta', 'fecha', 'data', 'date opération', 'date operation', 'transaktionsdatum'],
+  amount: ['amount', 'transaction amount', 'value', 'betrag', 'importe', 'montant', 'valor', 'bedrag', 'beløb', 'belopp', 'amount (zar)', 'amount(zar)'],
+  credit: ['credit', 'credits', 'credit amount', 'money in', 'paid in', 'deposit', 'deposits', 'in', 'haben', 'gutschrift', 'abono', 'crédit', 'entrada'],
+  debit: ['debit', 'debits', 'debit amount', 'money out', 'paid out', 'withdrawal', 'withdrawals', 'out', 'soll', 'lastschrift', 'cargo', 'débit', 'saída'],
+  desc: ['description', 'narrative', 'details', 'transaction details', 'reference', 'memo', 'payee', 'name', 'particulars', 'beneficiary', 'counterparty', 'verwendungszweck', 'buchungstext', 'concepto', 'libellé', 'libelle', 'omschrijving', 'descrição', 'descricao', 'text'],
+};
+const norm = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+function parseCsvRows(text) {
+  const first = text.split(/\r?\n/).slice(0, 30).join('\n');
+  const delim = [',', ';', '\t', '|'].map((d) => [d, (first.match(new RegExp(d === '|' ? '\\|' : d, 'g')) || []).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === delim) { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.map((r) => r.map((x) => x.trim())).filter((r) => r.some(Boolean));
+}
+/** Amount text in any common style: 1,234.56 / 1.234,56 / 1 234,56 / (12.00) / 12.00 CR / -12.00 / R 12,00 */
+function parseAmount(v) {
+  let s = String(v || '').trim();
+  if (!s) return null;
+  let neg = /^\(.*\)$/.test(s) || /-/.test(s) || /\bDR\b|\bD$/i.test(s);
+  if (/\bCR\b|\bC$/i.test(s)) neg = false;
+  s = s.replace(/[^0-9.,]/g, '');
+  if (!s) return null;
+  const lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
+  if (lc > ld && s.length - lc - 1 !== 3) s = s.replace(/\./g, '').replace(',', '.');
+  else if (lc > ld) s = s.replace(/,/g, '');
+  else s = s.replace(/,/g, '');
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? (neg ? -n : n) : null;
+}
+const MONTHS = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12, MRZ: 3, MAI: 5, OKT: 10, DEZ: 12, ENE: 1, ABR: 4, AGO: 8, DIC: 12, FEV: 2, AVR: 4, JUI: 7, AOU: 8 };
+/** Date text to yyyy-mm-dd. order: 'dmy' (most of the world) or 'mdy' (US). */
+function parseDate(v, order = 'dmy') {
+  const s = String(v || '').trim();
+  let m;
+  if ((m = s.match(/^(\d{4})[-/.]?(\d{2})[-/.]?(\d{2})/))) return `${m[1]}-${m[2]}-${m[3]}`;
+  if ((m = s.match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{2,4})/))) {
+    let [a, b, y] = [+m[1], +m[2], +m[3]];
+    if (y < 100) y += 2000;
+    let [d, mo] = order === 'mdy' ? [b, a] : [a, b];
+    if (mo > 12 && d <= 12) [d, mo] = [mo, d];
+    return `${y}-${pad(mo)}-${pad(d)}`;
+  }
+  if ((m = s.match(/^(\d{1,2})[ -]?([A-Za-zéû]{3})[A-Za-zéû]*\.?[ -]?(\d{2,4})/))) {
+    const mo = MONTHS[norm(m[2]).slice(0, 3)];
+    if (mo) { let y = +m[3]; if (y < 100) y += 2000; return `${y}-${pad(mo)}-${pad(+m[1])}`; }
+  }
+  if ((m = s.match(/^([A-Za-z]{3})[A-Za-z]*\.? (\d{1,2}),? (\d{4})/))) {
+    const mo = MONTHS[norm(m[1]).slice(0, 3)];
+    if (mo) return `${m[3]}-${pad(mo)}-${pad(+m[2])}`;
+  }
+  return null;
+}
+function guessOrder(values) {
+  for (const v of values) {
+    const m = String(v).match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ]\d{2,4}/);
+    if (m && +m[1] > 12) return 'dmy';
+    if (m && +m[2] > 12) return 'mdy';
+  }
+  return 'dmy';
+}
+function readCsv(text) {
+  const rows = parseCsvRows(text);
+  const has = (cell, list) => list.includes(cell.toLowerCase().replace(/\s+/g, ' ').trim());
+  let h = rows.slice(0, 40).findIndex((r) => r.some((c) => has(c, BANK.date)) && r.some((c) => has(c, BANK.amount) || has(c, BANK.credit)));
+  let col = {};
+  if (h >= 0) {
+    const hdr = rows[h];
+    const find = (list) => hdr.findIndex((c) => has(c, list));
+    col = { date: find(BANK.date), amount: find(BANK.amount), credit: find(BANK.credit), debit: find(BANK.debit), desc: [] };
+    hdr.forEach((c, i) => has(c, BANK.desc) && col.desc.push(i));
+  } else {
+    // No header row: guess the columns from the first rows.
+    const sample = rows.slice(0, 20);
+    const w = Math.max(...sample.map((r) => r.length));
+    const score = (fn) => [...Array(w).keys()].map((i) => sample.filter((r) => fn(r[i] || '')).length);
+    const ds = score((x) => !!parseDate(x)), ns = score((x) => /^[-+(]?[\d\s.,]+\)?\s*(CR|DR)?$/i.test(x) && parseAmount(x) !== null), ts = score((x) => /[A-Za-z]{3}/.test(x) && !parseDate(x));
+    col = { date: ds.indexOf(Math.max(...ds)), amount: ns.lastIndexOf(Math.max(...ns.filter((_, i) => i !== ds.indexOf(Math.max(...ds))))), credit: -1, debit: -1, desc: [ts.indexOf(Math.max(...ts))] };
+    h = -1;
+  }
+  if (col.date < 0 || (col.amount < 0 && col.credit < 0)) throw new Error("Couldn't find the date and amount columns in this file.");
+  const body = rows.slice(h + 1);
+  const order = guessOrder(body.map((r) => r[col.date]));
+  return body.map((r) => {
+    let amt = col.credit >= 0 ? parseAmount(r[col.credit]) : null;
+    if (amt === null && col.amount >= 0) amt = parseAmount(r[col.amount]);
+    if (amt !== null && col.credit >= 0 && col.amount < 0 && col.debit >= 0 && parseAmount(r[col.debit])) amt = -Math.abs(parseAmount(r[col.debit]));
+    return { date: parseDate(r[col.date], order), amount: amt, desc: col.desc.map((i) => r[i]).filter(Boolean).join(' · ') };
+  });
+}
+function readOfx(text) {
+  const out = [];
+  for (const blk of text.split(/<STMTTRN>/i).slice(1)) {
+    const tag = (t) => (blk.match(new RegExp(`<${t}>([^<\\r\\n]*)`, 'i')) || [])[1]?.trim() || '';
+    out.push({ date: parseDate(tag('DTPOSTED').slice(0, 8)), amount: parseAmount(tag('TRNAMT')), desc: [tag('NAME'), tag('MEMO'), tag('REFNUM'), tag('CHECKNUM')].filter(Boolean).join(' · ') });
+  }
+  return out;
+}
+function readCamt(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  const kids = (el, name) => [...el.getElementsByTagName('*')].filter((e) => e.localName === name);
+  const first = (el, ...path) => { let cur = [el]; for (const p of path) { cur = cur.flatMap((e) => [...e.children].filter((c) => c.localName === p)); if (!cur.length) return ''; } return cur[0].textContent.trim(); };
+  return kids(doc, 'Ntry').map((n) => {
+    const amt = parseFloat(first(n, 'Amt')) || 0;
+    const crdt = first(n, 'CdtDbtInd') === 'CRDT';
+    const date = first(n, 'BookgDt', 'Dt') || first(n, 'BookgDt', 'DtTm').slice(0, 10) || first(n, 'ValDt', 'Dt');
+    const bits = [...kids(n, 'Ustrd').map((e) => e.textContent.trim()), ...kids(n, 'Nm').map((e) => e.textContent.trim()), ...kids(n, 'EndToEndId').map((e) => e.textContent.trim()).filter((x) => x !== 'NOTPROVIDED'), first(n, 'AddtlNtryInf')];
+    return { date: parseDate(date), amount: crdt ? amt : -amt, desc: [...new Set(bits.filter(Boolean))].join(' · ') };
+  });
+}
+function readStatement(text, name) {
+  if (/<(\w+:)?BkToCstmrStmt|camt\.05[234]/i.test(text)) return readCamt(text);
+  if (/<OFX>|OFXHEADER|<STMTTRN>/i.test(text) || /\.(ofx|qfx)$/i.test(name)) return readOfx(text);
+  return readCsv(text);
+}
+/** Best member for a statement line: by bank reference or member number in the description, else by full name. */
+function matchMember(desc, members) {
+  const d = norm(desc);
+  let best = null;
+  for (const m of members) {
+    for (const ref of [m.pay_ref, m.member_no]) {
+      const r = norm(ref);
+      if (r.length >= 3 && d.includes(r) && (!best || best.how !== 'ref' || r.length > best.len)) best = { m, how: 'ref', len: r.length };
+    }
+  }
+  if (best) return best;
+  for (const m of members) {
+    const words = String(m.name).toUpperCase().split(/\s+/).map(norm).filter((w) => w.length >= 3);
+    if (words.length >= 2 && words.every((w) => d.includes(w))) return { m, how: 'name' };
+  }
+  return null;
+}
+
+async function importDialog(lines, members) {
+  members = members.filter(inBranch).sort((a, b) => a.name.localeCompare(b.name));
+  const seen = {};
+  for (const l of lines) {
+    const k = `${l.date}|${l.amount.toFixed(2)}|${l.desc}`;
+    seen[k] = (seen[k] || 0) + 1;
+    l.key = seen[k] > 1 ? `${k}|${seen[k]}` : k;
+    const hit = matchMember(l.desc, members);
+    l.member = hit?.m.id || '';
+    l.how = hit?.how || '';
+    l.pick = hit?.how === 'ref';
+  }
+  const done = new Set(await q(sb.rpc('gym_imported_lines', { p_gym: S.gym.id, p_lines: lines.map((l) => l.key) })));
+  lines.forEach((l) => { if (done.has(l.key)) { l.done = true; l.pick = false; } });
+  let method = 'Debit order', adv = true;
+  const opts = (sel) => `<option value="">Not a member payment</option>` + members.map((m) => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${esc(m.name)} #${esc(m.member_no)}</option>`).join('');
+  const draw = () => {
+    const n = lines.filter((l) => l.pick && l.member).length;
+    openDlg(`<h2>Bank statement</h2>
+    <p class="mute small">${lines.length} incoming payments · ${lines.filter((l) => l.how === 'ref').length} matched by reference · ${lines.filter((l) => l.how === 'name').length} by name (please check) · ${lines.filter((l) => l.done).length} already recorded</p>
+    <div class="row" style="margin-bottom:10px">
+      <select id="impMethod" style="width:auto">${['Debit order', 'EFT', 'Bank transfer', 'Standing order', 'Direct debit'].map((x) => `<option ${x === method ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <label class="row small" style="margin:0;color:var(--ink)"><input type="checkbox" id="impAdv" ${adv ? 'checked' : ''} style="width:auto"> Move next due dates forward</label>
+    </div>
+    <div style="overflow:auto"><table>
+      <tr><th></th><th>Date</th><th>Amount</th><th>Statement says</th><th>Member</th></tr>
+      ${lines.map((l, i) => {
+        const m = members.find((x) => x.id === l.member);
+        const off = m?.fee && Math.abs(Number(m.fee) - l.amount) > 0.009;
+        return `<tr style="${l.done ? 'opacity:.5' : ''}"><td>${l.done ? '<span class="pill ok">Done</span>' : `<input type="checkbox" data-pk="${i}" style="width:auto" ${l.pick ? 'checked' : ''}>`}</td>
+        <td class="small">${fmtDate(l.date)}</td><td>${money(l.amount)}${off ? `<div class="small" style="color:var(--warn)">fee is ${money(m.fee)}</div>` : ''}</td>
+        <td class="small">${esc(l.desc)}</td>
+        <td>${l.done ? esc(m?.name || '') : `<select data-mm="${i}" style="min-width:150px">${opts(l.member)}</select>${l.how === 'name' ? '<div class="small" style="color:var(--warn)">matched by name</div>' : ''}`}</td></tr>`;
+      }).join('')}
+    </table></div>
+    <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn ghost" id="cl">Cancel</button><button class="btn" id="impGo" ${n ? '' : 'disabled'}>Record ${n} payment${n === 1 ? '' : 's'}</button></div>`);
+    $('#cl').onclick = closeDlg;
+    $('#impMethod').onchange = (e) => (method = e.target.value);
+    $('#impAdv').onchange = (e) => (adv = e.target.checked);
+    document.querySelectorAll('[data-pk]').forEach((b) => (b.onchange = () => { lines[+b.dataset.pk].pick = b.checked; draw(); }));
+    document.querySelectorAll('[data-mm]').forEach((b) => (b.onchange = () => { const l = lines[+b.dataset.mm]; l.member = b.value; l.how = ''; l.pick = !!b.value; draw(); }));
+    $('#impGo').onclick = async () => {
+      const go = lines.filter((l) => l.pick && l.member && !l.done);
+      $('#impGo').disabled = true;
+      let added = 0, dup = 0;
+      for (const l of go) {
+        const ok = await q(sb.rpc('gym_import_payment', { p_member: l.member, p_amount: l.amount, p_paid_on: l.date, p_method: method, p_note: l.desc, p_line: l.key, p_advance: adv }));
+        ok ? added++ : dup++;
+        l.done = true;
+      }
+      closeDlg();
+      toast(`${added} payment${added === 1 ? '' : 's'} recorded${dup ? `, ${dup} were already there` : ''}.`);
+      show('payments');
+    };
+  };
+  draw();
 }
 
 /* ---------- News ---------- */
