@@ -33,6 +33,7 @@ h1{font-size:26px;margin:6px 0 4px}h2{font-size:19px;margin:0 0 10px}h3{font-siz
 .mute{color:var(--mute)}.small{font-size:13.5px}
 .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.idph{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}.idph figure{margin:0;text-align:center}.idph img,.idph .none{height:140px;border-radius:12px;border:1px solid var(--line);object-fit:cover;background:#ffffff08;display:block}.idph .none{width:140px;display:grid;place-items:center;color:var(--mute)}.idph figcaption{font-size:12px;color:var(--mute);margin-top:4px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .sp{flex:1}
 .btn{background:#d92f45;color:#fff;border:0;border-radius:11px;padding:9px 15px;font-weight:600;cursor:pointer}
@@ -415,6 +416,15 @@ async function deskView() {
       <div class="row" style="margin-top:10px"><button class="btn ghost sm" data-open="${r.id}">Open member</button><button class="btn sm" id="again">Scan next</button></div></div>`;
     $('#again').onclick = () => startScan(doCheckin);
     $('[data-open]').onclick = () => memberDialog(r.id);
+    if (can.members() && r.id) {
+      const mm = await sb.from('gym_members').select('selfie, id_verified_at').eq('id', r.id).maybeSingle().then((x) => x.data).catch(() => null);
+      const u = await idUrl(mm?.selfie).catch(() => null);
+      const box = document.createElement('div');
+      box.className = 'idph'; box.style.alignItems = 'center';
+      box.innerHTML = u ? `<img src="${esc(u)}" alt="Selfie" style="width:120px;height:120px"><b style="color:${mm.id_verified_at ? 'var(--ok)' : 'var(--warn)'}">${mm.id_verified_at ? '✓ ID checked' : 'ID not checked yet. Open the member to check it.'}</b>`
+        : '<span class="small" style="color:var(--warn)">No selfie on file. Ask to see their ID.</span>';
+      $('#ciOut .result')?.insertBefore(box, $('#ciOut .result .row'));
+    }
   };
   $('#scanBtn').onclick = () => startScan(doCheckin);
   $('#ciF').onsubmit = async (e) => { e.preventDefault(); await doCheckin(e.target.code.value); e.target.reset(); };
@@ -599,9 +609,71 @@ function memberEdit(m, members = []) {
   };
   $('#delM')?.addEventListener('click', async () => {
     if (!confirm(`Delete ${m.name} and all their payments and visits? To keep the history, set the status to Cancelled instead.`)) return;
+    await sb.storage.from('gym-identity').remove([`${m.gym_id}/${m.id}/id.jpg`, `${m.gym_id}/${m.id}/selfie.jpg`]).catch(() => {});
     await q(sb.from('gym_members').delete().eq('id', m.id));
     closeDlg(); show(S.tab);
   });
+}
+
+/* ---------- identity check: ID photo + selfie (private bucket, owner/admin/front desk only) ---------- */
+const ID_BUCKET = 'gym-identity';
+async function idUrl(path) {
+  if (!path) return null;
+  const { data } = await sb.storage.from(ID_BUCKET).createSignedUrl(path, 600);
+  return data?.signedUrl || null;
+}
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1400 / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      cv.toBlob((b) => (b ? res(b) : rej(new Error('Could not read the photo'))), 'image/jpeg', 0.75);
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => rej(new Error('Could not read the photo'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function idSection(m, el) {
+  const [idu, sfu] = await Promise.all([idUrl(m.id_photo), idUrl(m.selfie)]);
+  const both = m.id_photo && m.selfie;
+  const fig = (u, cap, wide) => `<figure>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${cap}" style="${wide ? 'width:220px' : 'width:140px'}"></a>` : `<div class="none" style="${wide ? 'width:220px' : ''}">none</div>`}<figcaption>${cap}</figcaption></figure>`;
+  el.innerHTML = `<h3 style="margin-top:14px">ID check ${m.id_verified_at ? '<span class="pill ok">✓ Checked</span>' : both ? '<span class="pill warn">To check</span>' : '<span class="pill">No photos yet</span>'}</h3>
+    <div class="idph">${fig(idu, 'ID card or passport', true)}${fig(sfu, 'Selfie')}</div>
+    <p class="small mute">${m.id_verified_at ? `Checked ${fmtDate(m.id_verified_at)}.` : both ? 'Check that the ID photo, the selfie and the person in front of you match.' : 'The member adds these in the BlueHour app, or you can add them here with their consent.'}</p>
+    <div class="row">
+      ${both && !m.id_verified_at ? '<button class="btn sm" id="idOk">ID matches ✓</button>' : ''}
+      ${m.id_verified_at ? '<button class="btn ghost sm" id="idUndo">Undo check</button>' : ''}
+      <label class="btn ghost sm">${m.id_photo ? 'Replace ID photo' : 'Add ID photo'}<input type="file" accept="image/*" capture="environment" data-kind="id" hidden></label>
+      <label class="btn ghost sm">${m.selfie ? 'Replace selfie' : 'Add selfie'}<input type="file" accept="image/*" capture="user" data-kind="selfie" hidden></label>
+      ${m.id_photo || m.selfie ? '<button class="btn bad sm" id="idDel">Delete photos</button>' : ''}
+    </div>`;
+  const again = () => memberDialog(m.id);
+  el.querySelector('#idOk')?.addEventListener('click', async () => { await q(sb.rpc('gym_verify_identity', { p_member: m.id, p_ok: true })); toast('ID marked as checked.'); again(); });
+  el.querySelector('#idUndo')?.addEventListener('click', async () => { await q(sb.rpc('gym_verify_identity', { p_member: m.id, p_ok: false })); again(); });
+  el.querySelector('#idDel')?.addEventListener('click', async () => {
+    if (!confirm(`Delete ${m.name}'s ID photo and selfie? This can't be undone.`)) return;
+    const { error } = await sb.storage.from(ID_BUCKET).remove([`${m.gym_id}/${m.id}/id.jpg`, `${m.gym_id}/${m.id}/selfie.jpg`]);
+    if (error) return toast(error.message, true);
+    await q(sb.rpc('gym_delete_identity', { p_member: m.id }));
+    toast('Photos deleted.'); again();
+  });
+  el.querySelectorAll('input[data-kind]').forEach((inp) => inp.addEventListener('click', (e) => {
+    if (!confirm(`Only add ${m.name}'s ${inp.dataset.kind === 'id' ? 'ID photo' : 'selfie'} if they agree. They can delete it in the app or ask you to. Do they agree?`)) e.preventDefault();
+  }));
+  el.querySelectorAll('input[data-kind]').forEach((inp) => inp.addEventListener('change', async () => {
+    const f = inp.files?.[0]; if (!f) return;
+    try {
+      const kind = inp.dataset.kind, path = `${m.gym_id}/${m.id}/${kind}.jpg`;
+      const { error } = await sb.storage.from(ID_BUCKET).upload(path, await shrink(f), { contentType: 'image/jpeg', upsert: true });
+      if (error) throw error;
+      await q(sb.rpc('gym_save_identity', { p_member: m.id, p_id_photo: kind === 'id' ? path : null, p_selfie: kind === 'selfie' ? path : null }));
+      toast('Photo saved.'); again();
+    } catch (e) { toast(e.message || String(e), true); }
+  }));
 }
 
 async function memberDialog(id) {
@@ -625,11 +697,13 @@ async function memberDialog(id) {
       <button class="btn ghost" id="ciBtn">Check in now</button>
     </div>
     ${can.money() ? `<h3>Payments</h3>${pays.length ? `<table>${pays.map((p) => `<tr><td>${fmtDate(p.paid_on)}</td><td>${money(p.amount)}</td><td class="mute small">${esc(p.method)}${p.note ? ' · ' + esc(p.note) : ''}</td>${can.manage() ? `<td><button class="btn bad sm" data-dp="${p.id}" title="Delete this payment">×</button></td>` : ''}</tr>`).join('')}</table>` : '<p class="empty">No payments recorded yet.</p>'}` : ''}
+    ${can.members() ? '<div id="idBox"></div>' : ''}
     <h3 style="margin-top:14px">Recent visits</h3>
     ${visits.length ? `<p class="small">${visits.map((v) => fmtDate(v.at)).join(' · ')}</p>` : '<p class="empty">No visits yet.</p>'}
     <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn ghost" id="cl">Close</button></div>`);
   $('#cl').onclick = closeDlg;
   $('#editBtn')?.addEventListener('click', () => memberEdit(m));
+  if ($('#idBox')) idSection(m, $('#idBox')).catch(() => {});
   $('#payBtn')?.addEventListener('click', () => payDialog(m));
   $('#ciBtn').onclick = async () => { await q(sb.rpc('gym_desk_checkin', { p_gym: S.gym.id, p_code: m.member_no, p_branch: S.branch || S.myBranch || null })); toast(`${m.name} checked in.`); memberDialog(id); };
   $('#linkBtn')?.addEventListener('click', async () => {
