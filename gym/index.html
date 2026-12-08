@@ -1034,8 +1034,17 @@ async function importDialog(lines, members) {
 
 /* ---------- News ---------- */
 /** Push notification to the gym's members about a new class or post. Fails quietly if push isn't set up. */
+/** Push a new post or class through the gym-pay function. Returns { sent } or { error }. */
 async function notify(kind, id) {
-  try { await sb.functions.invoke('gym-pay', { body: { action: 'notify', gym_id: S.gym.id, kind, id } }); } catch {}
+  try {
+    const { data, error } = await sb.functions.invoke('gym-pay', { body: { action: 'notify', gym_id: S.gym.id, kind, id } });
+    if (error) {
+      const body = await error.context?.json?.().catch(() => null);
+      const st = error.context?.status;
+      return { error: body?.error || body?.message || (st === 401 ? 'The gym-pay function refused the request. Turn off "Verify JWT" for gym-pay in Supabase and deploy again.' : st === 404 ? 'The gym-pay function is not deployed yet.' : error.message) };
+    }
+    return data?.error ? { error: data.error } : { sent: Number(data?.sent || 0) };
+  } catch (e) { return { error: e.message || 'Could not reach the gym-pay function.' }; }
 }
 async function newsView() {
   const posts = await q(sb.from('gym_posts').select('*').eq('gym_id', S.gym.id).order('created_at', { ascending: false }).limit(30));
@@ -1058,8 +1067,9 @@ async function newsView() {
     const btn = e.target.querySelector('.btn'); btn.disabled = true;
     try {
       const r = await q(sb.from('gym_posts').insert({ gym_id: S.gym.id, branch_id: f.branch || null, title: f.title.trim(), body: f.body.trim() || null, created_by: S.session.user.id, audience: f.audience }).select('id').single());
-      await notify('post', r.id);
-      toast(f.audience === 'staff' ? 'Sent to your team.' : f.audience === 'everyone' ? 'Sent to members and your team.' : 'Sent to members.');
+      const res = await notify('post', r.id);
+      if (res.error) toast('Posted, but the notification was not sent: ' + res.error, true);
+      else toast(res.sent ? `Notification sent to ${res.sent} phone${res.sent === 1 ? '' : 's'}.` : 'Saved, but no phones are registered for notifications yet. People need to open the app signed in and allow notifications.', !res.sent);
       show('news');
     } finally { btn.disabled = false; }
   });
