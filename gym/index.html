@@ -330,7 +330,7 @@ function memberStatus(m) {
   if (m.next_due <= addDays(t, 7)) return [`Due ${fmtDate(m.next_due)}`, 'warn'];
   return ['Paid up', 'ok'];
 }
-// Big full-screen "Welcome, name" on the scanning device after a check-in. Tap or wait 4 seconds to close.
+// Big full-screen "Welcome, name" on the scanning device after a check-in. Tap or wait 1.5 seconds to close.
 function welcomeScreen(r, className) {
   document.getElementById('welcome')?.remove();
   const w = document.createElement('div');
@@ -345,7 +345,7 @@ function welcomeScreen(r, className) {
   (document.getElementById('dlg')?.open ? document.getElementById('dlg') : document.body).append(w);
   const close = () => w.remove();
   w.onclick = close;
-  setTimeout(close, 4000);
+  setTimeout(close, 1500);
 }
 const statusPill = (m) => { const [l, c] = memberStatus(m); return `<span class="pill ${c}">${esc(l)}</span>`; };
 
