@@ -330,6 +330,23 @@ function memberStatus(m) {
   if (m.next_due <= addDays(t, 7)) return [`Due ${fmtDate(m.next_due)}`, 'warn'];
   return ['Paid up', 'ok'];
 }
+// Big full-screen "Welcome, name" on the scanning device after a check-in. Tap or wait 4 seconds to close.
+function welcomeScreen(r, className) {
+  document.getElementById('welcome')?.remove();
+  const w = document.createElement('div');
+  w.id = 'welcome';
+  w.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:linear-gradient(160deg,#ff4d5e,#7a1030 60%,#050a18);color:#fff;cursor:pointer';
+  const first = String(r.name || '').trim().split(/\s+/)[0] || 'friend';
+  w.innerHTML = `<div style="font-size:clamp(20px,5vw,32px);opacity:.85">Welcome</div>
+    <div style="font-size:clamp(44px,13vw,110px);font-weight:800;line-height:1.05">${esc(first)}!</div>
+    <div style="font-size:clamp(20px,5vw,34px)">Enjoy your ${className ? esc(className) + ' class' : 'workout'}</div>
+    <div style="font-size:clamp(16px,4vw,24px);opacity:.9;margin-top:8px">💧 Remember to keep hydrated</div>
+    ${r.overdue ? `<div style="margin-top:14px;font-size:15px;background:#0006;padding:6px 12px;border-radius:8px">Payment overdue</div>` : ''}`;
+  (document.getElementById('dlg')?.open ? document.getElementById('dlg') : document.body).append(w);
+  const close = () => w.remove();
+  w.onclick = close;
+  setTimeout(close, 4000);
+}
 const statusPill = (m) => { const [l, c] = memberStatus(m); return `<span class="pill ${c}">${esc(l)}</span>`; };
 
 /* ---------- Check-in (front desk) ---------- */
@@ -424,6 +441,7 @@ async function deskView() {
   </div>`;
   const doCheckin = async (code) => {
     const r = await q(sb.rpc('gym_desk_checkin', { p_gym: S.gym.id, p_code: code, p_branch: S.branch || S.myBranch || null, p_class: $('#ciClass').value || null }));
+    if (r.status === 'active' && r.counted) welcomeScreen(r, r.class_name || ($('#ciClass').value ? $('#ciClass').selectedOptions[0]?.textContent.replace(/ \d\d:\d\d$/, '') : ''));
     const cls = r.status !== 'active' ? 'bad' : r.overdue ? 'warn' : 'ok';
     const msg = r.status !== 'active' ? `Membership ${r.status}. Not checked in.` : r.overdue ? `Checked in, but payment is overdue (due ${fmtDate(r.next_due)}).` : r.counted ? 'Checked in. Welcome!' : 'Already checked in a moment ago.';
     $('#ciOut').innerHTML = `<div class="result ${cls}"><div class="big">${esc(r.name)}</div><div>${esc(msg)}</div><div class="mute small">#${esc(r.member_no)}${r.plan ? ' · ' + esc(r.plan) : ''} · ${r.visits_month} visits this month</div>
