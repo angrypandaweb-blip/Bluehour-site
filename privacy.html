@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueHour Privacy Policy</title>
+<meta name="claude:search" content="The privacy policy for the BlueHour sobriety and wellness app. It explains what data the app keeps on the phone, the little that leaves it, and how to delete everything. A plain, formal policy page set in one calm column.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: formal, calm, plain. IDEA: a well-set policy memo. PICTURE: none, the text is the page.
+   COLOUR and TYPE: ink on white, night blue in dark; Inter throughout. LAYOUT: one column, 70 characters, section links. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#050a18);--ink:light-dark(#141821,#e8efff);--mute:light-dark(#5a6275,#91a5d4);--line:light-dark(#e3e6ec,#1b2c5e);--acc:light-dark(#1f5fd6,#7fd6ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:clamp(28px,5vw,64px) 20px 64px}
+h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 8px;text-wrap:balance;font-weight:600}
+h2{font-size:21px;margin:36px 0 8px;font-weight:600}
+.meta{color:var(--mute);font-size:14px;margin:0 0 20px}
+.lead{font-size:18px;padding:16px 0;border-block:1px solid var(--line)}
+nav{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:18px 0 6px}
+a{color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
+th,td{text-align:left;vertical-align:top;padding:10px 8px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--mute);font-size:13px}
+html{scroll-padding-top:24px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+<h1>BlueHour Privacy Policy</h1>
+<p class="meta">Effective 8 December 2026 · BlueHour by Anodeh.com</p>
+<p class="lead">BlueHour keeps your sober count, moods, journal and health logs on your phone. Signing in is optional. If you sign in with Google, a private backup of your BlueHour data is stored online so you can restore it on a new phone. We have no ads or trackers, and we never sell data.</p>
+<nav><a href="#on-phone">On your phone</a><a href="#account">Account and backup</a><a href="#leaves">What leaves your phone</a><a href="#coach">AI coach</a><a href="#sharing">Sharing you choose</a><a href="#delete">Deleting your data</a><a href="#rights">Your rights</a><a href="#contact">Contact</a></nav>
+
+<h2 id="on-phone">Information stored on your phone</h2>
+<p>Everything you enter is saved only in the app's private storage on your device: your sober start date, daily cost and reason, tasks, water, sleep, steps, moods, journal entries, cravings and triggers, habit trackers and reminder settings. We cannot see it. Reminders are scheduled on your phone and are not sent through our servers.</p>
+
+<h2 id="account">Optional account and online backup</h2>
+<p>If you choose <strong>Sign in with Google</strong>, Google shares your name, email address and Google account ID with BlueHour. While you are signed in, the app saves a backup of your BlueHour data (your logs, journal, cravings, trackers and settings) to our database, hosted by Supabase, so you can restore it on another phone. Your AI coach chat is not included. Only you can read your backup: access is locked to your account. The backup is sent and stored encrypted (HTTPS, encryption at rest). You can delete your online backup and account at any time in <strong>Settings → Account and backup → Delete my online backup and account</strong>, which removes them from our server immediately.</p>
+
+<h2 id="leaves">Information that leaves your phone</h2>
+<table class="stack">
+<thead><tr><th>What</th><th>Why</th><th>Who handles it</th></tr></thead>
+<tbody>
+<tr><td>A random app install ID, the app version and the platform</td><td>To check for and deliver app updates, and to count update installs</td><td>Expo (650 Industries), our update service provider</td></tr>
+<tr><td>Update error details, if an update fails to load</td><td>To fix broken updates</td><td>Expo</td></tr>
+<tr><td>Only if you sign in: your email, name, account ID and your BlueHour backup</td><td>Online backup and restore</td><td>Supabase, our database provider; Google for sign-in</td></tr>
+</tbody>
+</table>
+<p>Unless you sign in, this information does not include your name, phone number or any of your health or recovery entries. It is sent over an encrypted connection (HTTPS). Google Play may also collect information under <a href="https://policies.google.com/privacy">Google's own privacy policy</a> when you download the app.</p>
+
+<h2 id="coach">AI coach</h2>
+<p>The AI coach is optional and only works when you open it and send a message. When you do, the app sends your message, your recent chat, and a short summary of your last 7 days (sober days, mood, sleep, water, cravings and common triggers) to our coach server, hosted by Supabase. The server passes it to Anthropic's Claude AI to write a reply. Neither we nor Anthropic use it to build profiles or for advertising. Your chat history is kept on your phone, and you can clear it at any time. The coach is not a doctor or therapist.</p>
+
+<h2 id="sharing">Sharing you choose</h2>
+<p>Some features hand information to other apps only when you tap them. The doctor report creates a PDF on your phone and opens your share menu so you decide where it goes. Helpline buttons open your phone dialer or browser. We do not see what you share.</p>
+
+<h2 id="delete">Deleting your data</h2>
+<p>Use <strong>Reset</strong> on the Sober tab to clear your counter, or uninstall BlueHour to delete everything the app stored on your phone. To clear the AI coach conversation, use <strong>Clear chat</strong> on the coach screen. If you signed in, also delete your online backup and account as described above. The install ID held by our update service is not linked to you and can't be traced back to you.</p>
+
+<h2 id="rights">Children and your rights</h2>
+<p>BlueHour is meant for adults aged 18 and over and is not directed at children. Depending on where you live, laws such as South Africa's Protection of Personal Information Act (POPIA) or the EU GDPR give you rights to access, correct or delete personal information. Because almost all of your data stays on your device, you can do these things yourself in the app. For anything else, contact us.</p>
+
+<h2>Not medical advice</h2>
+<p>BlueHour supports your wellbeing and is not a medical service. If you drink heavily every day, talk to a doctor before stopping. In an emergency, call your local emergency number (112 from any mobile in South Africa).</p>
+
+<h2>Changes to this policy</h2>
+<p>If we change how BlueHour handles data, we will update this page and its effective date, and tell you in the app before the change applies.</p>
+
+<h2 id="contact">Contact</h2>
+<p>Questions or requests: contact us through <a href="https://anodeh.com">anodeh.com</a>.</p>
+<p class="meta" style="margin-top:32px"><a href="./">BlueHour home</a> · <a href="terms.html">Terms of Use</a></p>
+</main>
+</body>
+</html>
