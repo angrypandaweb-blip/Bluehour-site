@@ -10,11 +10,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#050a18;--card:#0b1530;--card2:#0f1c3d;--ink:#e8efff;--mute:#9db0dd;--line:#1b2c5e;--ice:#7fd6ff;--volt:#4fc3ff;--ok:#3ddc97;--warn:#ffb547;--bad:#ff6b6b;color-scheme:dark}
+:root{--bg:#050a18;--card:#150b1d;--card2:#1f0f26;--ink:#f3e8ee;--mute:#c7a6b6;--line:#3d1b30;--ice:#ff8a96;--volt:#ff4d5e;--ok:#3ddc97;--warn:#ffb547;--bad:#ff6b6b;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 Inter,system-ui,sans-serif}
-body{background:radial-gradient(900px 500px at 80% -10%,#15307e 0%,#071232 50%,#050a18 100%) fixed;min-height:100vh}
+body{background:radial-gradient(900px 500px at 80% -10%,#5a1426 0%,#1a0a1e 50%,#050a18 100%) fixed;min-height:100vh}
+/* Staff side is red, so it never looks like the member app. */
+header{border-top:4px solid var(--volt)}
+.staff{background:var(--volt);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:1.5px;padding:3px 8px;border-radius:6px}
 a{color:var(--ice)}
 button,input,select,textarea{font:inherit;color:inherit}
 header{position:sticky;top:0;z-index:5;background:#050a18e6;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
@@ -24,7 +27,7 @@ header{position:sticky;top:0;z-index:5;background:#050a18e6;backdrop-filter:blur
 .brand small{color:var(--mute);font-weight:500}
 nav.tabs{max-width:1100px;margin:0 auto;padding:0 10px 8px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 nav.tabs button{flex-shrink:0;background:none;border:0;padding:8px 13px;border-radius:99px;color:var(--mute);cursor:pointer;white-space:nowrap;font-weight:500}
-nav.tabs button.on{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+nav.tabs button.on{background:#ff4d5e22;color:var(--ink);box-shadow:inset 0 0 0 1px var(--volt)}
 main{max-width:1100px;margin:0 auto;padding:16px 16px 80px}
 h1{font-size:26px;margin:6px 0 4px}h2{font-size:19px;margin:0 0 10px}h3{font-size:16px;margin:0 0 8px}
 .mute{color:var(--mute)}.small{font-size:13.5px}
@@ -32,7 +35,7 @@ h1{font-size:26px;margin:6px 0 4px}h2{font-size:19px;margin:0 0 10px}h3{font-siz
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .sp{flex:1}
-.btn{background:var(--volt);color:#03122f;border:0;border-radius:11px;padding:9px 15px;font-weight:600;cursor:pointer}
+.btn{background:#d92f45;color:#fff;border:0;border-radius:11px;padding:9px 15px;font-weight:600;cursor:pointer}
 .btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
 .btn.bad{background:transparent;color:var(--bad);box-shadow:inset 0 0 0 1px #ff6b6b55}
 .btn.sm{padding:6px 11px;font-size:13.5px;border-radius:9px}
@@ -44,9 +47,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--volt)}
 .fields{display:grid;gap:0 12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{border:1px solid var(--line);background:none;border-radius:99px;padding:6px 11px;cursor:pointer;font-size:14px}
-.chip.on{border-color:var(--volt);background:#4fc3ff22}
+.chip.on{border-color:var(--volt);background:#ff4d5e22}
 .pill{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:#ffffff12;color:var(--mute);white-space:nowrap}
-.pill.ok{background:#3ddc9722;color:var(--ok)}.pill.warn{background:#ffb54722;color:var(--warn)}.pill.bad{background:#ff6b6b22;color:var(--bad)}.pill.blue{background:#4fc3ff22;color:var(--ice)}
+.pill.ok{background:#3ddc9722;color:var(--ok)}.pill.warn{background:#ffb54722;color:var(--warn)}.pill.bad{background:#ff6b6b22;color:var(--bad)}.pill.blue{background:#ff4d5e22;color:var(--ice)}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 th{font-size:12.5px;color:var(--mute);font-weight:600}
@@ -76,7 +79,7 @@ dialog .in{padding:18px;overflow:auto;max-height:90vh}
 <body>
 <header>
   <div class="bar">
-    <div class="brand"><img src="../logo.png" alt=""><span>BlueHour <small>for Gyms</small></span></div>
+    <div class="brand"><img src="../logo.png" alt=""><span>BlueHour <small>for Gyms</small></span><span class="staff">STAFF</span></div>
     <select id="gymSel" hidden aria-label="Gym" style="width:auto"></select>
     <select id="branchSel" hidden aria-label="Branch" style="width:auto"></select>
     <button class="btn ghost sm" id="outBtn" hidden>Sign out</button>
