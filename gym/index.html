@@ -330,7 +330,7 @@ function memberStatus(m) {
   if (m.next_due <= addDays(t, 7)) return [`Due ${fmtDate(m.next_due)}`, 'warn'];
   return ['Paid up', 'ok'];
 }
-// Scanner sounds: one ping when checked in, ping-ping when not.
+// Scanner sounds: one ping when checked in, a falling ding-dong when signed out, low ping-ping when it didn't work.
 let audio;
 function ping(ok) {
   try {
@@ -346,7 +346,8 @@ function ping(ok) {
       o.start(at); o.stop(at + 0.26);
     };
     const t = audio.currentTime + 0.01;
-    if (ok) beep(t, 1320);
+    if (ok === 'out') { beep(t, 1320); beep(t + 0.22, 880); }
+    else if (ok) beep(t, 1320);
     else { beep(t, 660); beep(t + 0.3, 660); }
   } catch {}
 }
@@ -411,17 +412,19 @@ async function deskView() {
   const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
   const [classes, visits, bookings] = await Promise.all([
     q(sb.from('gym_classes').select('*').eq('gym_id', S.gym.id).eq('active', true)),
-    q(sb.from('gym_visits').select('id, at, class_id, branch_id, gym_members(name, member_no)').eq('gym_id', S.gym.id).gte('at', startOfDay.toISOString()).order('at', { ascending: false }).limit(200)),
+    q(sb.from('gym_visits').select('*, gym_members(name, member_no)').eq('gym_id', S.gym.id).gte('at', startOfDay.toISOString()).order('at', { ascending: false }).limit(200)),
     q(sb.from('gym_bookings').select('class_id').eq('gym_id', S.gym.id).eq('on_date', t)),
   ]);
   const todays = classes.filter((c) => c.days.includes(dow) && inBranch(c)).sort((a, b) => a.time.localeCompare(b.time));
   const vis = visits.filter(inBranch);
+  // In the gym now: checked in less than 1.5 hours ago and not signed out yet.
+  const inNow = (v) => !v.out_at && Date.now() - new Date(v.at).getTime() < 90 * 60e3;
   const nBooked = (id) => bookings.filter((b) => b.class_id === id).length;
   $('#main').innerHTML = `
   <div class="grid">
     <div class="card">
-      <h2>Check a member in</h2>
-      <p class="mute small">Scan the QR code on their BlueHour membership card, or type their member number.</p>
+      <h2>Check members in and out</h2>
+      <p class="mute small">Scan the QR code on their BlueHour membership card, or type their member number. Scan again when they leave to sign them out (or they are signed out automatically after 1.5 hours).</p>
       <div class="row" style="margin-bottom:10px">
         <button class="btn" id="scanBtn">Scan QR code</button>
         <select id="ciClass" style="width:auto"><option value="">General visit</option>${todays.map((c) => `<option value="${c.id}">${esc(c.name)} ${c.time}</option>`).join('')}</select>
@@ -434,25 +437,28 @@ async function deskView() {
       <h2>Today</h2>
       <div class="stats" style="margin-bottom:12px">
         <div class="stat"><b>${vis.length}</b><span>visits today</span></div>
+        <div class="stat"><b>${vis.filter(inNow).length}</b><span>in the gym now</span></div>
         <div class="stat"><b>${todays.length}</b><span>classes today</span></div>
       </div>
       ${todays.length ? `<table><tr><th>Time</th><th>Class</th><th>Booked</th></tr>${todays.map((c) => `<tr class="click" data-cls="${c.id}"><td>${c.time}</td><td>${esc(c.name)}${S.branches.length > 1 && !S.branch ? `<div class="mute small">${esc(branchName(c.branch_id))}</div>` : ''}</td><td>${nBooked(c.id)}${c.capacity ? ' / ' + c.capacity : ''}</td></tr>`).join('')}</table>` : '<p class="empty">No classes today.</p>'}
     </div>
   </div>
   <div class="card"><h3>Visits today</h3>
-    ${vis.length ? `<table><tr><th>Time</th><th>Member</th><th class="hide-m">Number</th><th>Class</th></tr>${vis.map((v) => `<tr><td>${fmtTime(v.at)}</td><td>${esc(v.gym_members?.name)}</td><td class="hide-m">${esc(v.gym_members?.member_no)}</td><td class="mute">${esc(classes.find((c) => c.id === v.class_id)?.name || '')}</td></tr>`).join('')}</table>` : '<p class="empty">Nobody yet today.</p>'}
+    ${vis.length ? `<table><tr><th>Time</th><th>Member</th><th class="hide-m">Number</th><th>Class</th><th>Out</th></tr>${vis.map((v) => `<tr><td>${fmtTime(v.at)}</td><td>${esc(v.gym_members?.name)}</td><td class="hide-m">${esc(v.gym_members?.member_no)}</td><td class="mute">${esc(classes.find((c) => c.id === v.class_id)?.name || '')}</td><td>${inNow(v) ? '<span class="pill ok">In</span>' : v.out_at ? `<span class="mute">${fmtTime(v.out_at)}</span>` : ''}</td></tr>`).join('')}</table>` : '<p class="empty">Nobody yet today.</p>'}
   </div>`;
   const doCheckin = async (code) => {
     let r;
     try { r = await q(sb.rpc('gym_desk_checkin', { p_gym: S.gym.id, p_code: code, p_branch: S.branch || S.myBranch || null, p_class: $('#ciClass').value || null })); }
     catch (e) { ping(false); throw e; }
-    ping(r.status === 'active' && r.counted);
-    const cls = r.status !== 'active' ? 'bad' : r.overdue ? 'warn' : 'ok';
-    const msg = r.status !== 'active' ? `Membership ${r.status}. Not checked in.` : r.overdue ? `Checked in, but payment is overdue (due ${fmtDate(r.next_due)}).` : r.counted ? 'Checked in. Welcome!' : 'Already checked in a moment ago.';
+    const out = r.action === 'out';
+    ping(out ? 'out' : r.status === 'active' && r.counted);
+    const took = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
+    const cls = out ? 'ok' : r.status !== 'active' ? 'bad' : r.overdue ? 'warn' : 'ok';
+    const msg = out ? `Signed out after ${took(r.minutes || 0)}. Safe travels!` : r.status !== 'active' ? `Membership ${r.status}. Not checked in.` : r.overdue ? `Checked in, but payment is overdue (due ${fmtDate(r.next_due)}).` : r.counted ? 'Checked in. Welcome!' : 'Already scanned a moment ago.';
     $('#ciOut').innerHTML = `<div class="result ${cls}"><div class="big">${esc(r.name)}</div><div>${esc(msg)}</div><div class="mute small">#${esc(r.member_no)}${r.plan ? ' · ' + esc(r.plan) : ''} · ${r.visits_month} visits this month</div>
       <div class="row" style="margin-top:10px"><button class="btn ghost sm" data-open="${r.id}">Open member</button></div></div>`;
     $('[data-open]').onclick = () => memberDialog(r.id);
-    if (can.members() && r.id) {
+    if (!out && can.members() && r.id) {
       const mm = await sb.from('gym_members').select('selfie, id_verified_at').eq('id', r.id).maybeSingle().then((x) => x.data).catch(() => null);
       const u = await idUrl(mm?.selfie).catch(() => null);
       const box = document.createElement('div');
