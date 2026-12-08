@@ -554,7 +554,7 @@ async function membersView() {
   $('#main').innerHTML = `${reqs.length ? `<div class="card" id="reqs"><h2>Join requests <span class="pill warn">${reqs.length}</span></h2>
     <table>${reqs.map((r) => { const m = matchOf(r); return `<tr><td><b>${esc(r.name)}</b><div class="mute small">${r.kind === 'new' ? 'Wants to become a member' : `Says they're a member${r.member_no ? ', number ' + esc(r.member_no) : ''}`}${S.branches.length > 1 ? ' · ' + esc(branchName(r.branch_id)) : ''}</div>
       <div class="mute small">${[r.phone, r.email].filter(Boolean).map(esc).join(' · ')}</div>
-      ${r.kind === 'new' ? `<div class="small">${[r.id_number && 'ID / passport: ' + esc(r.id_number), r.dob && 'Born: ' + fmtDate(r.dob), r.address && 'Address: ' + esc(r.address), r.emergency_name && 'Emergency: ' + esc(r.emergency_name) + ' ' + esc(r.emergency_phone || '')].filter(Boolean).join('<br>')}</div>${r.id_photo || r.selfie ? `<div class="idph" data-ph="${r.id}"></div>` : ''}` : ''}
+      ${r.kind === 'new' ? `<div class="small">${[r.id_number && 'ID / passport: ' + esc(r.id_number), r.dob && 'Born: ' + fmtDate(r.dob), r.address && 'Address: ' + esc(r.address), r.emergency_name && 'Emergency: ' + esc(r.emergency_name) + ' ' + esc(r.emergency_phone || ''), r.pay_method && 'Pays by: ' + (r.pay_method === 'card' ? 'card in the app' : 'debit order'), r.bank_account && 'Bank: ' + [r.bank_name, r.bank_holder, r.bank_account, r.bank_branch].filter(Boolean).map(esc).join(' · ')].filter(Boolean).join('<br>')}</div>${r.id_photo || r.selfie ? `<div class="idph" data-ph="${r.id}"></div>` : ''}` : ''}
       ${m ? `<div class="small" style="color:var(--ok)">Matches #${esc(m.member_no)} ${esc(m.name)}</div>` : r.kind === 'existing' ? '<div class="small" style="color:var(--warn)">No matching member. Approving adds them as new.</div>' : ''}</td>
       <td style="text-align:right;white-space:nowrap"><button class="btn sm" data-ok="${r.id}" data-mm="${m ? m.id : ''}">${m ? 'Link to #' + esc(m.member_no) : 'Approve'}</button> <button class="btn ghost sm" data-no="${r.id}">Decline</button></td></tr>`; }).join('')}</table>
     <p class="mute small">After approving a new member, open them to set their plan, fee and due date.</p></div>` : ''}<div class="card">
@@ -711,7 +711,7 @@ async function memberDialog(id) {
     q(sb.from('gym_visits').select('at, class_id').eq('member_id', id).order('at', { ascending: false }).limit(10)),
   ]);
   openDlg(`<div class="row"><h2 class="sp" style="margin:0">${esc(m.name)}</h2>${statusPill(m)}</div>
-    <p class="mute" style="margin:4px 0 12px">#${esc(m.member_no)}${S.branches.length > 1 ? ' · ' + esc(branchName(m.branch_id)) : ''}${m.user_id ? ' · <span class="pill blue">On the BlueHour app</span>' : ''}</p>
+    <p class="mute" style="margin:4px 0 12px">#${esc(m.member_no)}${S.branches.length > 1 ? ' · ' + esc(branchName(m.branch_id)) : ''}${m.user_id ? ' · <span class="pill blue">On the BlueHour app</span>' : ''}${m.pay_method ? ` · pays by ${m.pay_method === 'card' ? 'card' : 'debit order'}` : ''}</p>
     <div class="stats" style="margin-bottom:12px">
       <div class="stat"><b style="font-size:18px">${esc(m.plan || '—')}</b><span>${m.fee ? money(m.fee) + (m.period_months > 1 ? ` every ${m.period_months} months` : ' a month') : 'No fee set'}</span></div>
       <div class="stat"><b style="font-size:18px">${m.next_due ? fmtDate(m.next_due) : '—'}</b><span>next payment due</span></div>
@@ -734,7 +734,7 @@ async function memberDialog(id) {
   $('#editBtn')?.addEventListener('click', () => memberEdit(m));
   if ($('#idBox')) idSection(m, $('#idBox')).catch(() => {});
   if ($('#privBox')) sb.from('gym_member_private').select('*').eq('member_id', m.id).maybeSingle().then(({ data: p }) => {
-    if (p) $('#privBox').innerHTML = `<h3 style="margin-top:14px">Personal details</h3><p class="small">${[p.id_number && 'ID / passport: ' + esc(p.id_number), p.dob && 'Born: ' + fmtDate(p.dob), p.address && 'Address: ' + esc(p.address), p.emergency_name && 'Emergency contact: ' + esc(p.emergency_name) + ' ' + esc(p.emergency_phone || '')].filter(Boolean).join('<br>')}</p>`;
+    if (p) $('#privBox').innerHTML = `<h3 style="margin-top:14px">Personal details</h3><p class="small">${[p.id_number && 'ID / passport: ' + esc(p.id_number), p.dob && 'Born: ' + fmtDate(p.dob), p.address && 'Address: ' + esc(p.address), p.emergency_name && 'Emergency contact: ' + esc(p.emergency_name) + ' ' + esc(p.emergency_phone || ''), p.bank_account && 'Debit order bank: ' + [p.bank_name, p.bank_holder, p.bank_account, p.bank_branch].filter(Boolean).map(esc).join(' · ')].filter(Boolean).join('<br>')}</p>`;
   }, () => {});
   $('#payBtn')?.addEventListener('click', () => payDialog(m));
   $('#ciBtn').onclick = async () => { await q(sb.rpc('gym_desk_checkin', { p_gym: S.gym.id, p_code: m.member_no, p_branch: S.branch || S.myBranch || null })); toast(`${m.name} checked in.`); memberDialog(id); };
