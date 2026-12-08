@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BlueHour for Gyms</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Run your gym with BlueHour: classes, members, payments and QR check-in at the door.">
+<link rel="icon" href="../logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050a18;--card:#0b1530;--card2:#0f1c3d;--ink:#e8efff;--mute:#9db0dd;--line:#1b2c5e;--ice:#7fd6ff;--volt:#4fc3ff;--ok:#3ddc97;--warn:#ffb547;--bad:#ff6b6b;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 Inter,system-ui,sans-serif}
+body{background:radial-gradient(900px 500px at 80% -10%,#15307e 0%,#071232 50%,#050a18 100%) fixed;min-height:100vh}
+a{color:var(--ice)}
+button,input,select,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:#050a18e6;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.brand{display:flex;gap:8px;align-items:center;font-weight:700;font-size:17px;margin-right:auto}
+.brand img{width:30px;height:30px}
+.brand small{color:var(--mute);font-weight:500}
+nav.tabs{max-width:1100px;margin:0 auto;padding:0 10px 8px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav.tabs button{flex-shrink:0;background:none;border:0;padding:8px 13px;border-radius:99px;color:var(--mute);cursor:pointer;white-space:nowrap;font-weight:500}
+nav.tabs button.on{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+main{max-width:1100px;margin:0 auto;padding:16px 16px 80px}
+h1{font-size:26px;margin:6px 0 4px}h2{font-size:19px;margin:0 0 10px}h3{font-size:16px;margin:0 0 8px}
+.mute{color:var(--mute)}.small{font-size:13.5px}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.btn{background:var(--volt);color:#03122f;border:0;border-radius:11px;padding:9px 15px;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.bad{background:transparent;color:var(--bad);box-shadow:inset 0 0 0 1px #ff6b6b55}
+.btn.sm{padding:6px 11px;font-size:13.5px;border-radius:9px}
+.btn:disabled{opacity:.5;cursor:default}
+label{display:block;font-size:13px;color:var(--mute);margin:0 0 4px}
+.f{margin:0 0 10px}
+input,select,textarea{width:100%;background:#050b1c;border:1px solid var(--line);border-radius:10px;padding:9px 11px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--volt)}
+.fields{display:grid;gap:0 12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:none;border-radius:99px;padding:6px 11px;cursor:pointer;font-size:14px}
+.chip.on{border-color:var(--volt);background:#4fc3ff22}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:#ffffff12;color:var(--mute);white-space:nowrap}
+.pill.ok{background:#3ddc9722;color:var(--ok)}.pill.warn{background:#ffb54722;color:var(--warn)}.pill.bad{background:#ff6b6b22;color:var(--bad)}.pill.blue{background:#4fc3ff22;color:var(--ice)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12.5px;color:var(--mute);font-weight:600}
+tr.click{cursor:pointer}tr.click:hover td{background:#ffffff07}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.stat{background:#050b1c;border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font-size:24px}
+.stat span{font-size:13px;color:var(--mute)}
+.result{border-radius:14px;padding:14px;margin-top:12px;border:1px solid var(--line)}
+.result.ok{background:#3ddc9714;border-color:#3ddc9755}.result.warn{background:#ffb54714;border-color:#ffb54755}.result.bad{background:#ff6b6b14;border-color:#ff6b6b55}
+.result .big{font-size:22px;font-weight:700}
+video{width:100%;max-width:420px;border-radius:14px;background:#000;display:block}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0f1c3d;border:1px solid var(--line);border-radius:12px;padding:10px 16px;z-index:50;max-width:92vw;box-shadow:0 10px 30px #0008}
+.toast.bad{border-color:#ff6b6b88}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:0;width:min(640px,94vw);max-height:90vh}
+dialog::backdrop{background:#000a}
+dialog .in{padding:18px;overflow:auto;max-height:90vh}
+.center{max-width:440px;margin:40px auto;text-align:center}
+.center .card{text-align:left}
+.link{word-break:break-all;background:#050b1c;border:1px dashed var(--line);border-radius:10px;padding:10px;font-size:14px}
+.code{font-size:30px;letter-spacing:4px;font-weight:700;color:var(--ice)}
+.empty{color:var(--mute);padding:14px 4px}
+.hide-d{display:none}
+@media(max-width:640px){.hide-m{display:none}.hide-d{display:inline}th,td{padding:8px 5px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><img src="../logo.png" alt=""><span>BlueHour <small>for Gyms</small></span></div>
+    <select id="gymSel" hidden aria-label="Gym" style="width:auto"></select>
+    <select id="branchSel" hidden aria-label="Branch" style="width:auto"></select>
+    <button class="btn ghost sm" id="outBtn" hidden>Sign out</button>
+  </div>
+  <nav class="tabs" id="tabs" hidden></nav>
+</header>
+<main id="main"><p class="mute">Loading…</p></main>
+<dialog id="dlg"><div class="in" id="dlgIn"></div></dialog>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://vyxgchtifwicmwsnyenm.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_f8VZytMix77aagGB0hHZhQ_9apMC6-B';
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } });
+
+/* ---------- small helpers ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const pad = (n) => String(n).padStart(2, '0');
+const dkey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const addDays = (k, n) => { const d = new Date(k + 'T00:00'); d.setDate(d.getDate() + n); return dkey(d); };
+const today = () => dkey();
+const fmtDate = (k) => (k ? new Date(k.length > 10 ? k : k + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const fmtTime = (t) => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+const money = (n) => `${S.gym?.currency || 'R'} ${Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+let toastT;
+function toast(msg, bad = false) {
+  document.querySelectorAll('.toast').forEach((t) => t.remove());
+  const t = document.createElement('div');
+  t.className = 'toast' + (bad ? ' bad' : '');
+  t.textContent = msg;
+  document.body.append(t);
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.remove(), bad ? 6000 : 3000);
+}
+const nice = (e) => {
+  const m = e?.message || String(e);
+  if (/row-level security|permission denied/i.test(m)) return "You don't have access to do that.";
+  if (/duplicate key.*member_no/i.test(m)) return 'That member number is already used.';
+  return m;
+};
+/** Runs a Supabase call; shows the error and throws if it fails. */
+async function q(p) {
+  const { data, error } = await p;
+  if (error) { toast(nice(error), true); throw error; }
+  return data;
+}
+async function all(build) {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const rows = await q(build().range(from, from + 999));
+    out.push(...rows);
+    if (rows.length < 1000) return out;
+  }
+}
+function csv(name, rows) {
+  const text = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  a.download = name;
+  a.click();
+}
+async function share(text, url) {
+  if (navigator.share) { try { await navigator.share({ text, url }); return; } catch {} }
+  await navigator.clipboard.writeText(url ? `${text} ${url}` : text);
+  toast('Copied. Paste it into WhatsApp, SMS or email.');
+}
+const formData = (form) => Object.fromEntries(new FormData(form).entries());
+const dlg = $('#dlg');
+function openDlg(html) { $('#dlgIn').innerHTML = html; if (!dlg.open) dlg.showModal(); }
+const closeDlg = () => dlg.open && dlg.close();
+dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDlg(); });
+
+/* ---------- state ---------- */
+const S = { session: null, roles: [], gym: null, role: null, myBranch: null, branch: '', branches: [], team: [], tab: 'desk' };
+const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', staff: 'Front desk', trainer: 'Trainer' };
+const ROLE_HELP = {
+  owner: 'Everything: all branches, payments, team and settings.',
+  admin: 'Runs a branch: classes, members, payments and inviting desk staff and trainers.',
+  staff: 'Front desk: check-in, adding members and recording payments.',
+  trainer: 'Sees classes, bookings and members, and checks people in. No payments.',
+};
+const can = {
+  manage: () => ['owner', 'admin'].includes(S.role),
+  money: () => ['owner', 'admin', 'staff'].includes(S.role),
+  members: () => ['owner', 'admin', 'staff'].includes(S.role),
+  owner: () => S.role === 'owner',
+};
+const branchName = (id) => S.branches.find((b) => b.id === id)?.name || (id ? '?' : 'All branches');
+/** The branch new things go to, and the branch filter for lists ('' = every branch I can see). */
+const curBranch = () => S.branch || S.myBranch || S.branches[0]?.id || null;
+const inBranch = (row) => !S.branch || !row.branch_id || row.branch_id === S.branch;
+const branchOptions = (sel, allowNone = false) =>
+  (allowNone ? `<option value="">All branches</option>` : '') +
+  S.branches.filter((b) => !S.myBranch || b.id === S.myBranch).map((b) => `<option value="${b.id}" ${b.id === sel ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
+
+/* ---------- sign in ---------- */
+const params = new URLSearchParams(location.search);
+if (params.get('invite')) localStorage.setItem('bh_invite', params.get('invite'));
+
+function signInView() {
+  $('#tabs').hidden = true; $('#outBtn').hidden = true; $('#gymSel').hidden = true; $('#branchSel').hidden = true;
+  const inv = localStorage.getItem('bh_invite');
+  $('#main').innerHTML = `<div class="center">
+    <h1>BlueHour for Gyms</h1>
+    <p class="mute">Classes, members, payments and QR check-in for your gym, on any phone or computer.</p>
+    ${inv ? `<p class="pill blue">You've been invited to join a gym team. Sign in to accept.</p>` : ''}
+    <div class="card">
+      <button class="btn" style="width:100%" id="gBtn">Sign in with Google</button>
+      <p class="mute small" style="text-align:center;margin:14px 0 8px">or get a sign-in link by email</p>
+      <form id="mailF" class="row"><input type="email" name="email" required placeholder="you@yourgym.co.za" class="sp"><button class="btn ghost">Send link</button></form>
+    </div>
+    <p class="mute small">Members use the BlueHour app. This page is for gym owners and staff.</p>
+  </div>`;
+  $('#gBtn').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } });
+  $('#mailF').onsubmit = async (e) => {
+    e.preventDefault();
+    await q(sb.auth.signInWithOtp({ email: formData(e.target).email, options: { emailRedirectTo: location.origin + location.pathname } }));
+    toast('Check your email for the sign-in link.');
+  };
+}
+
+async function start() {
+  const { data } = await sb.auth.getSession();
+  S.session = data.session;
+  if (location.search.includes('code=')) history.replaceState(null, '', location.pathname);
+  if (!S.session) return signInView();
+  $('#outBtn').hidden = false;
+  const inv = localStorage.getItem('bh_invite');
+  if (inv) {
+    localStorage.removeItem('bh_invite');
+    history.replaceState(null, '', location.pathname);
+    try {
+      const g = await q(sb.rpc('redeem_gym_invite', { p_token: inv }));
+      localStorage.setItem('bh_gym', g);
+      toast("You're on the team. Welcome!");
+    } catch {}
+  }
+  await loadRoles();
+}
+$('#outBtn').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !S.session) start(); });
+
+async function loadRoles(pick) {
+  S.roles = await q(sb.rpc('my_gym_roles'));
+  if (!S.roles.length) return noGymView();
+  const want = pick || localStorage.getItem('bh_gym');
+  const r = S.roles.find((x) => x.gym_id === want) || S.roles[0];
+  const gs = $('#gymSel');
+  gs.innerHTML = S.roles.map((x) => `<option value="${x.gym_id}" ${x.gym_id === r.gym_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('') + `<option value="+">+ New gym…</option>`;
+  gs.hidden = false;
+  gs.onchange = () => (gs.value === '+' ? noGymView(true) : loadGym(gs.value));
+  await loadGym(r.gym_id);
+}
+
+function noGymView(adding = false) {
+  $('#tabs').hidden = true; $('#branchSel').hidden = true;
+  $('#main').innerHTML = `<div class="center">
+    <h1>${adding ? 'Add a gym' : 'Welcome'}</h1>
+    <p class="mute">Signed in as ${esc(S.session.user.email)}</p>
+    <div class="card"><h3>Set up your gym</h3>
+      <form id="newF">
+        <div class="f"><label>Gym name</label><input name="name" required maxlength="80" placeholder="Iron Temple Fitness"></div>
+        <div class="f"><label>First branch</label><input name="branch" maxlength="80" placeholder="Sandton"></div>
+        <button class="btn">Create gym</button>
+      </form></div>
+    <div class="card"><h3>Joining a gym's team?</h3><p class="mute small">Ask the owner or admin for an invite link and open it, or paste the invite code here.</p>
+      <form id="invF" class="row"><input name="t" required placeholder="Invite code" class="sp"><button class="btn ghost">Join</button></form></div>
+    ${adding ? `<button class="btn ghost" onclick="location.reload()">Cancel</button>` : ''}
+  </div>`;
+  $('#newF').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = formData(e.target);
+    const g = await q(sb.rpc('create_gym', { p_name: f.name, p_branch: f.branch }));
+    toast('Your gym is ready.');
+    S.tab = 'settings';
+    loadRoles(g);
+  };
+  $('#invF').onsubmit = async (e) => {
+    e.preventDefault();
+    let t = formData(e.target).t.trim();
+    const m = t.match(/invite=([A-Za-z0-9]+)/);
+    if (m) t = m[1];
+    const g = await q(sb.rpc('redeem_gym_invite', { p_token: t }));
+    toast("You're on the team.");
+    loadRoles(g);
+  };
+}
+
+async function loadGym(id) {
+  localStorage.setItem('bh_gym', id);
+  const r = S.roles.find((x) => x.gym_id === id);
+  S.role = r.role;
+  S.myBranch = r.branch_id;
+  const [gym, branches, team] = await Promise.all([
+    q(sb.from('gyms').select('*').eq('id', id).single()),
+    q(sb.from('gym_branches').select('*').eq('gym_id', id).order('created_at')),
+    q(sb.from('gym_staff').select('*').eq('gym_id', id).order('created_at')),
+  ]);
+  S.gym = gym; S.branches = branches; S.team = team;
+  const saved = localStorage.getItem('bh_branch_' + id);
+  S.branch = S.myBranch || (branches.some((b) => b.id === saved) ? saved : '');
+  const bs = $('#branchSel');
+  bs.hidden = branches.length < 2 && !S.myBranch;
+  bs.innerHTML = branchOptions(S.branch, !S.myBranch);
+  bs.disabled = !!S.myBranch;
+  bs.onchange = () => { S.branch = bs.value; localStorage.setItem('bh_branch_' + id, S.branch); show(S.tab); };
+  const tabs = [
+    ['desk', 'Check-in'],
+    ['classes', 'Classes'],
+    ['members', 'Members'],
+    can.money() && ['payments', 'Payments'],
+    ['team', 'Team'],
+    can.owner() && ['settings', 'Gym settings'],
+  ].filter(Boolean);
+  if (!tabs.some(([k]) => k === S.tab)) S.tab = 'desk';
+  const nav = $('#tabs');
+  nav.hidden = false;
+  nav.innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}">${l}</button>`).join('');
+  nav.onclick = (e) => { const t = e.target.closest('[data-tab]'); if (t) show(t.dataset.tab); };
+  show(S.tab);
+}
+
+function show(tab) {
+  S.tab = tab;
+  stopScan();
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#main').innerHTML = '<p class="mute">Loading…</p>';
+  ({ desk: deskView, classes: classesView, members: membersView, payments: paymentsView, team: teamView, settings: settingsView })[tab]().catch((e) => {
+    console.error(e);
+    $('#main').innerHTML = `<div class="card"><h3>Something went wrong</h3><p class="mute">${esc(nice(e))}</p><button class="btn ghost" onclick="location.reload()">Reload</button></div>`;
+  });
+}
+
+/* ---------- member status ---------- */
+function memberStatus(m) {
+  if (m.status === 'cancelled') return ['Cancelled', ''];
+  if (m.status === 'paused') return ['Paused', 'warn'];
+  if (!m.next_due) return ['Active', 'ok'];
+  const t = today();
+  if (m.next_due < t) return [`Overdue since ${fmtDate(m.next_due)}`, 'bad'];
+  if (m.next_due <= addDays(t, 7)) return [`Due ${fmtDate(m.next_due)}`, 'warn'];
+  return ['Paid up', 'ok'];
+}
+const statusPill = (m) => { const [l, c] = memberStatus(m); return `<span class="pill ${c}">${esc(l)}</span>`; };
+
+/* ---------- Check-in (front desk) ---------- */
+let stream = null, scanning = false;
+function stopScan() {
+  scanning = false;
+  stream?.getTracks().forEach((t) => t.stop());
+  stream = null;
+}
+async function startScan(onCode) {
+  const v = $('#cam');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+  } catch {
+    return toast('Camera not available. Allow camera access, or type the member number.', true);
+  }
+  v.hidden = false;
+  v.srcObject = stream;
+  await v.play();
+  scanning = true;
+  let detect;
+  if ('BarcodeDetector' in window) {
+    const det = new BarcodeDetector({ formats: ['qr_code', 'code_128'] });
+    detect = async () => (await det.detect(v))[0]?.rawValue;
+  } else {
+    // iPhone and other browsers without a built-in scanner: read QR codes with jsQR.
+    if (!window.jsQR) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+    const c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
+    detect = async () => {
+      c.width = v.videoWidth; c.height = v.videoHeight;
+      if (!c.width) return null;
+      ctx.drawImage(v, 0, 0);
+      return window.jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data;
+    };
+  }
+  const loop = async () => {
+    if (!scanning) return;
+    const code = await detect().catch(() => null);
+    if (code) { stopScan(); v.hidden = true; navigator.vibrate?.(80); onCode(code); return; }
+    setTimeout(loop, 180);
+  };
+  loop();
+}
+
+async function deskView() {
+  const t = today(), dow = new Date().getDay();
+  const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
+  const [classes, visits, bookings] = await Promise.all([
+    q(sb.from('gym_classes').select('*').eq('gym_id', S.gym.id).eq('active', true)),
+    q(sb.from('gym_visits').select('id, at, class_id, branch_id, gym_members(name, member_no)').eq('gym_id', S.gym.id).gte('at', startOfDay.toISOString()).order('at', { ascending: false }).limit(200)),
+    q(sb.from('gym_bookings').select('class_id').eq('gym_id', S.gym.id).eq('on_date', t)),
+  ]);
+  const todays = classes.filter((c) => c.days.includes(dow) && inBranch(c)).sort((a, b) => a.time.localeCompare(b.time));
+  const vis = visits.filter(inBranch);
+  const nBooked = (id) => bookings.filter((b) => b.class_id === id).length;
+  $('#main').innerHTML = `
+  <div class="grid">
+    <div class="card">
+      <h2>Check a member in</h2>
+      <p class="mute small">Scan the QR code on their BlueHour membership card, or type their member number.</p>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn" id="scanBtn">Scan QR code</button>
+        <select id="ciClass" style="width:auto"><option value="">General visit</option>${todays.map((c) => `<option value="${c.id}">${esc(c.name)} ${c.time}</option>`).join('')}</select>
+      </div>
+      <video id="cam" hidden playsinline muted></video>
+      <form id="ciF" class="row" style="margin-top:10px"><input name="code" placeholder="Member number" autocomplete="off" class="sp" required><button class="btn ghost">Check in</button></form>
+      <div id="ciOut"></div>
+    </div>
+    <div class="card">
+      <h2>Today</h2>
+      <div class="stats" style="margin-bottom:12px">
+        <div class="stat"><b>${vis.length}</b><span>visits today</span></div>
+        <div class="stat"><b>${todays.length}</b><span>classes today</span></div>
+      </div>
+      ${todays.length ? `<table><tr><th>Time</th><th>Class</th><th>Booked</th></tr>${todays.map((c) => `<tr class="click" data-cls="${c.id}"><td>${c.time}</td><td>${esc(c.name)}${S.branches.length > 1 && !S.branch ? `<div class="mute small">${esc(branchName(c.branch_id))}</div>` : ''}</td><td>${nBooked(c.id)}${c.capacity ? ' / ' + c.capacity : ''}</td></tr>`).join('')}</table>` : '<p class="empty">No classes today.</p>'}
+    </div>
+  </div>
+  <div class="card"><h3>Visits today</h3>
+    ${vis.length ? `<table><tr><th>Time</th><th>Member</th><th class="hide-m">Number</th><th>Class</th></tr>${vis.map((v) => `<tr><td>${fmtTime(v.at)}</td><td>${esc(v.gym_members?.name)}</td><td class="hide-m">${esc(v.gym_members?.member_no)}</td><td class="mute">${esc(classes.find((c) => c.id === v.class_id)?.name || '')}</td></tr>`).join('')}</table>` : '<p class="empty">Nobody yet today.</p>'}
+  </div>`;
+  const doCheckin = async (code) => {
+    const r = await q(sb.rpc('gym_desk_checkin', { p_gym: S.gym.id, p_code: code, p_branch: S.branch || S.myBranch || null, p_class: $('#ciClass').value || null }));
+    const cls = r.status !== 'active' ? 'bad' : r.overdue ? 'warn' : 'ok';
+    const msg = r.status !== 'active' ? `Membership ${r.status}. Not checked in.` : r.overdue ? `Checked in, but payment is overdue (due ${fmtDate(r.next_due)}).` : r.counted ? 'Checked in. Welcome!' : 'Already checked in a moment ago.';
+    $('#ciOut').innerHTML = `<div class="result ${cls}"><div class="big">${esc(r.name)}</div><div>${esc(msg)}</div><div class="mute small">#${esc(r.member_no)}${r.plan ? ' · ' + esc(r.plan) : ''} · ${r.visits_month} visits this month</div>
+      <div class="row" style="margin-top:10px"><button class="btn ghost sm" data-open="${r.id}">Open member</button><button class="btn sm" id="again">Scan next</button></div></div>`;
+    $('#again').onclick = () => startScan(doCheckin);
+    $('[data-open]').onclick = () => memberDialog(r.id);
+  };
+  $('#scanBtn').onclick = () => startScan(doCheckin);
+  $('#ciF').onsubmit = async (e) => { e.preventDefault(); await doCheckin(e.target.code.value); e.target.reset(); };
+  document.querySelectorAll('[data-cls]').forEach((tr) => (tr.onclick = () => bookingsDialog(classes.find((c) => c.id === tr.dataset.cls), t)));
+}
+
+async function bookingsDialog(c, day) {
+  const rows = await q(sb.from('gym_bookings').select('id, member_id, gym_members(name, member_no)').eq('class_id', c.id).eq('on_date', day));
+  const startOfDay = new Date(day + 'T00:00');
+  const came = await q(sb.from('gym_visits').select('member_id').eq('class_id', c.id).gte('at', startOfDay.toISOString()).lt('at', new Date(startOfDay.getTime() + 864e5).toISOString()));
+  openDlg(`<h2>${esc(c.name)} · ${fmtDate(day)} ${c.time}</h2>
+    <p class="mute">${rows.length}${c.capacity ? ' of ' + c.capacity : ''} booked</p>
+    ${rows.length ? `<table>${rows.map((b) => `<tr><td>${esc(b.gym_members?.name)}<div class="mute small">#${esc(b.gym_members?.member_no)}</div></td><td>${came.some((v) => v.member_id === b.member_id) ? '<span class="pill ok">Here</span>' : day === today() ? `<button class="btn sm" data-in="${esc(b.gym_members?.member_no)}">Check in</button>` : ''}</td><td><button class="btn bad sm" data-x="${b.id}">Remove</button></td></tr>`).join('')}</table>` : '<p class="empty">No bookings yet.</p>'}
+    <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn ghost" id="cl">Close</button></div>`);
+  $('#cl').onclick = closeDlg;
+  document.querySelectorAll('[data-in]').forEach((b) => (b.onclick = async () => { await q(sb.rpc('gym_desk_checkin', { p_gym: S.gym.id, p_code: b.dataset.in, p_branch: c.branch_id, p_class: c.id })); bookingsDialog(c, day); }));
+  document.querySelectorAll('[data-x]').forEach((b) => (b.onclick = async () => { if (!confirm('Remove this booking?')) return; await q(sb.from('gym_bookings').delete().eq('id', b.dataset.x)); bookingsDialog(c, day); }));
+}
+
+/* ---------- Classes ---------- */
+async function classesView() {
+  const t = today();
+  const [classes, bookings] = await Promise.all([
+    q(sb.from('gym_classes').select('*').eq('gym_id', S.gym.id).order('time')),
+    q(sb.from('gym_bookings').select('class_id, on_date').eq('gym_id', S.gym.id).gte('on_date', t).lte('on_date', addDays(t, 6))),
+  ]);
+  const me = S.session.user.id;
+  const mineOnly = S.role === 'trainer' && localStorage.getItem('bh_mine') !== '0';
+  const list = classes.filter(inBranch).filter((c) => !mineOnly || c.trainer_id === me);
+  const week = [...Array(7)].map((_, i) => addDays(t, i));
+  const next = (c) => week.find((d) => c.days.includes(new Date(d + 'T00:00').getDay()));
+  $('#main').innerHTML = `<div class="card">
+    <div class="row" style="margin-bottom:10px"><h2 style="margin:0" class="sp">Class schedule</h2>
+      ${S.role === 'trainer' ? `<label class="row small" style="margin:0"><input type="checkbox" id="mine" style="width:auto" ${mineOnly ? 'checked' : ''}> Only my classes</label>` : ''}
+      ${can.manage() ? '<button class="btn" id="addC">Add class</button>' : ''}</div>
+    ${list.length ? `<table><tr><th>Class</th><th>When</th><th class="hide-m">Trainer</th><th>Next</th><th></th></tr>${list.map((c) => {
+      const n = next(c);
+      const booked = n ? bookings.filter((b) => b.class_id === c.id && b.on_date === n).length : 0;
+      return `<tr class="click" data-c="${c.id}"><td><b>${esc(c.name)}</b>${c.active ? '' : ' <span class="pill">Hidden</span>'}<div class="mute small">${[S.branches.length > 1 ? branchName(c.branch_id) : '', c.location].filter(Boolean).map(esc).join(' · ')}</div></td>
+        <td>${c.days.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAYS[d]).join(', ')}<div class="mute small">${c.time} · ${c.minutes} min</div></td>
+        <td class="hide-m">${esc(c.instructor || S.team.find((s) => s.user_id === c.trainer_id)?.name || '')}</td>
+        <td class="small">${n ? `${new Date(n + 'T00:00').toLocaleDateString(undefined, { weekday: 'short' })}: ${booked}${c.capacity ? '/' + c.capacity : ''} booked` : '–'}</td>
+        <td>${n ? `<button class="btn ghost sm" data-b="${c.id}" data-d="${n}">Bookings</button>` : ''}</td></tr>`;
+    }).join('')}</table>` : `<p class="empty">${mineOnly ? 'No classes are assigned to you yet.' : 'No classes yet.'}</p>`}
+    <p class="mute small" style="margin-top:12px">Members who link the BlueHour app to ${esc(S.gym.name)} see these classes and can book a spot up to 2 weeks ahead.</p>
+  </div>`;
+  $('#mine')?.addEventListener('change', (e) => { localStorage.setItem('bh_mine', e.target.checked ? '1' : '0'); show('classes'); });
+  $('#addC')?.addEventListener('click', () => classDialog());
+  document.querySelectorAll('[data-c]').forEach((tr) => (tr.onclick = (e) => {
+    if (e.target.closest('[data-b]')) return;
+    if (can.manage()) classDialog(classes.find((c) => c.id === tr.dataset.c));
+  }));
+  document.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => bookingsDialog(classes.find((c) => c.id === b.dataset.b), b.dataset.d)));
+}
+
+function classDialog(c = null) {
+  const days = new Set(c?.days || []);
+  const trainers = S.team.filter((s) => s.role !== 'staff');
+  openDlg(`<h2>${c ? 'Edit class' : 'Add a class'}</h2>
+  <form id="cF">
+    <div class="fields">
+      <div class="f"><label>Class name</label><input name="name" required maxlength="60" value="${esc(c?.name)}" placeholder="Spin, HIIT, Yoga…"></div>
+      <div class="f"><label>Branch</label><select name="branch_id">${branchOptions(c?.branch_id || curBranch())}</select></div>
+      <div class="f"><label>Instructor name</label><input name="instructor" maxlength="60" value="${esc(c?.instructor)}" placeholder="Shown to members"></div>
+      <div class="f"><label>Trainer on the team (optional)</label><select name="trainer_id"><option value="">—</option>${trainers.map((s) => `<option value="${s.user_id}" ${s.user_id === c?.trainer_id ? 'selected' : ''}>${esc(s.name || s.email)}</option>`).join('')}</select></div>
+    </div>
+    <div class="f"><label>Days</label><div class="chips" id="dayChips">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" class="chip ${days.has(d) ? 'on' : ''}" data-d="${d}">${DAYS[d]}</button>`).join('')}</div></div>
+    <div class="fields">
+      <div class="f"><label>Start time</label><input name="time" type="time" required value="${esc(c?.time || '18:00')}"></div>
+      <div class="f"><label>Minutes</label><input name="minutes" type="number" min="5" max="600" value="${c?.minutes || 45}"></div>
+      <div class="f"><label>Spots (empty = no limit)</label><input name="capacity" type="number" min="1" max="1000" value="${c?.capacity ?? ''}"></div>
+      <div class="f"><label>Room or studio</label><input name="location" maxlength="60" value="${esc(c?.location)}"></div>
+    </div>
+    <div class="f"><label>Notes for members</label><textarea name="notes" rows="2" maxlength="300">${esc(c?.notes)}</textarea></div>
+    ${c ? `<label class="row f" style="color:var(--ink)"><input type="checkbox" name="active" style="width:auto" ${c.active ? 'checked' : ''}> Show to members</label>` : ''}
+    <div class="row">${c ? '<button type="button" class="btn bad" id="delC">Delete</button>' : ''}<span class="sp"></span><button type="button" class="btn ghost" id="cl">Cancel</button><button class="btn">Save</button></div>
+  </form>`);
+  $('#dayChips').onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; const d = +b.dataset.d; days.has(d) ? days.delete(d) : days.add(d); b.classList.toggle('on'); };
+  $('#cl').onclick = closeDlg;
+  $('#cF').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!days.size) return toast('Pick at least one day.', true);
+    const f = formData(e.target);
+    const row = {
+      gym_id: S.gym.id, branch_id: f.branch_id || null, name: f.name.trim(), instructor: f.instructor.trim() || null, trainer_id: f.trainer_id || null,
+      days: [...days].sort(), time: f.time.slice(0, 5), minutes: +f.minutes || 45, capacity: f.capacity ? +f.capacity : null,
+      location: f.location.trim() || null, notes: f.notes.trim() || null, active: c ? !!f.active : true,
+    };
+    if (c) await q(sb.from('gym_classes').update(row).eq('id', c.id));
+    else await q(sb.from('gym_classes').insert(row));
+    closeDlg(); toast('Saved.'); show('classes');
+  };
+  $('#delC')?.addEventListener('click', async () => {
+    if (!confirm(`Delete ${c.name}? Its bookings go too. Tip: untick "Show to members" to hide it instead.`)) return;
+    await q(sb.from('gym_classes').delete().eq('id', c.id));
+    closeDlg(); show('classes');
+  });
+}
+
+/* ---------- Members ---------- */
+let memberFilter = 'all', memberSearch = '';
+async function membersView() {
+  const members = (await all(() => sb.from('gym_members').select('*').eq('gym_id', S.gym.id).order('name'))).filter(inBranch);
+  const t = today();
+  const FILTERS = [
+    ['all', 'All', (m) => m.status !== 'cancelled'],
+    ['overdue', 'Overdue', (m) => m.status === 'active' && m.next_due && m.next_due < t],
+    ['soon', 'Due this week', (m) => m.status === 'active' && m.next_due && m.next_due >= t && m.next_due <= addDays(t, 7)],
+    ['app', 'On the app', (m) => !!m.user_id],
+    ['paused', 'Paused', (m) => m.status === 'paused'],
+    ['cancelled', 'Cancelled', (m) => m.status === 'cancelled'],
+  ];
+  const draw = () => {
+    const fn = FILTERS.find((f) => f[0] === memberFilter)[2];
+    const s = memberSearch.toLowerCase();
+    const list = members.filter(fn).filter((m) => !s || [m.name, m.member_no, m.email, m.phone].some((v) => (v || '').toLowerCase().includes(s)));
+    $('#mList').innerHTML = list.length ? `<table><tr><th>Name</th><th class="hide-m">Number</th><th class="hide-m">Plan</th><th>Status</th></tr>${list.slice(0, 500).map((m) => `<tr class="click" data-m="${m.id}"><td><b>${esc(m.name)}</b>${m.user_id ? ' <span class="pill blue" title="Linked to the BlueHour app">App</span>' : ''}<div class="mute small">${S.branches.length > 1 && !S.branch ? esc(branchName(m.branch_id)) + ' · ' : ''}<span class="hide-d">#${esc(m.member_no)}</span></div></td><td class="hide-m">${esc(m.member_no)}</td><td class="hide-m">${esc(m.plan || '')}${m.fee ? `<div class="mute small">${money(m.fee)}${m.period_months > 1 ? ` / ${m.period_months} months` : ' / month'}</div>` : ''}</td><td>${statusPill(m)}</td></tr>`).join('')}</table>${list.length > 500 ? '<p class="mute small">Showing the first 500. Search to find someone.</p>' : ''}` : '<p class="empty">Nobody here.</p>';
+    document.querySelectorAll('[data-m]').forEach((tr) => (tr.onclick = () => memberDialog(tr.dataset.m)));
+    document.querySelectorAll('#mFilt .chip').forEach((b) => b.classList.toggle('on', b.dataset.f === memberFilter));
+  };
+  $('#main').innerHTML = `<div class="card">
+    <div class="row" style="margin-bottom:10px"><h2 style="margin:0" class="sp">Members <span class="pill">${members.filter((m) => m.status !== 'cancelled').length}</span></h2>
+      ${can.members() ? '<button class="btn" id="addM">Add member</button>' : ''}${can.money() ? '<button class="btn ghost" id="expM">Export</button>' : ''}</div>
+    <input id="mSearch" placeholder="Search name, number, phone or email" value="${esc(memberSearch)}" style="margin-bottom:10px">
+    <div class="chips" id="mFilt" style="margin-bottom:8px">${FILTERS.map(([k, l, fn]) => `<button class="chip" data-f="${k}">${l} <span class="mute">${members.filter(fn).length}</span></button>`).join('')}</div>
+    <div id="mList"></div>
+    <p class="mute small" style="margin-top:12px">Members link the BlueHour app with gym code <b>${esc(S.gym.code)}</b> and their member number. Their card's QR code then works at the desk.</p>
+  </div>`;
+  $('#mSearch').oninput = (e) => { memberSearch = e.target.value; draw(); };
+  $('#mFilt').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { memberFilter = b.dataset.f; draw(); } };
+  $('#addM')?.addEventListener('click', () => memberEdit(null, members));
+  $('#expM')?.addEventListener('click', () => csv(`${S.gym.name} members ${t}.csv`, [['Name', 'Member number', 'Branch', 'Email', 'Phone', 'Plan', 'Fee', 'Every (months)', 'Next due', 'Status', 'Joined', 'On app'],
+    ...members.map((m) => [m.name, m.member_no, branchName(m.branch_id), m.email, m.phone, m.plan, m.fee, m.period_months, m.next_due, m.status, m.joined_on, m.user_id ? 'yes' : ''])]));
+  draw();
+}
+
+function nextMemberNo(members) {
+  const nums = members.map((m) => /^\d+$/.test(m.member_no) ? +m.member_no : 0);
+  return String(Math.max(1000, ...nums) + 1);
+}
+
+function memberEdit(m, members = []) {
+  openDlg(`<h2>${m ? 'Edit member' : 'Add a member'}</h2>
+  <form id="mF"><div class="fields">
+    <div class="f"><label>Full name</label><input name="name" required maxlength="80" value="${esc(m?.name)}"></div>
+    <div class="f"><label>Member number</label><input name="member_no" required maxlength="40" value="${esc(m?.member_no || nextMemberNo(members))}"></div>
+    <div class="f"><label>Phone</label><input name="phone" type="tel" maxlength="40" value="${esc(m?.phone)}"></div>
+    <div class="f"><label>Email</label><input name="email" type="email" maxlength="120" value="${esc(m?.email)}"></div>
+    <div class="f"><label>Home branch</label><select name="branch_id">${branchOptions(m?.branch_id || curBranch())}</select></div>
+    <div class="f"><label>Plan</label><input name="plan" maxlength="60" value="${esc(m?.plan)}" placeholder="Monthly, Student, Family…"></div>
+    <div class="f"><label>Fee (${esc(S.gym.currency)})</label><input name="fee" type="number" step="0.01" min="0" value="${m?.fee ?? ''}"></div>
+    <div class="f"><label>Billed every</label><select name="period_months">${[[1, 'Month'], [3, '3 months'], [6, '6 months'], [12, 'Year']].map(([v, l]) => `<option value="${v}" ${(m?.period_months || 1) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="f"><label>Next payment due</label><input name="next_due" type="date" value="${esc(m?.next_due || today())}"></div>
+    <div class="f"><label>Status</label><select name="status">${['active', 'paused', 'cancelled'].map((s) => `<option value="${s}" ${(m?.status || 'active') === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select></div>
+  </div>
+  <div class="f"><label>Notes (only the team sees these)</label><textarea name="notes" rows="2" maxlength="500">${esc(m?.notes)}</textarea></div>
+  ${m?.user_id ? `<label class="row f" style="color:var(--ink)"><input type="checkbox" name="unlink" style="width:auto"> Unlink from their BlueHour app (if they changed phone or account)</label>` : ''}
+  <div class="row">${m && can.manage() ? '<button type="button" class="btn bad" id="delM">Delete</button>' : ''}<span class="sp"></span><button type="button" class="btn ghost" id="cl">Cancel</button><button class="btn">Save</button></div>
+  </form>`);
+  $('#cl').onclick = () => (m ? memberDialog(m.id) : closeDlg());
+  $('#mF').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = formData(e.target);
+    const row = {
+      gym_id: S.gym.id, name: f.name.trim(), member_no: f.member_no.trim(), phone: f.phone.trim() || null, email: f.email.trim() || null,
+      branch_id: f.branch_id || null, plan: f.plan.trim() || null, fee: f.fee === '' ? null : +f.fee, period_months: +f.period_months,
+      next_due: f.next_due || null, status: f.status, notes: f.notes.trim() || null,
+    };
+    if (f.unlink) row.user_id = null;
+    if (m) await q(sb.from('gym_members').update(row).eq('id', m.id));
+    else {
+      const r = await q(sb.from('gym_members').insert(row).select('id').single());
+      m = { id: r.id };
+    }
+    toast('Saved.');
+    await memberDialog(m.id);
+    if (S.tab === 'members') membersView();
+  };
+  $('#delM')?.addEventListener('click', async () => {
+    if (!confirm(`Delete ${m.name} and all their payments and visits? To keep the history, set the status to Cancelled instead.`)) return;
+    await q(sb.from('gym_members').delete().eq('id', m.id));
+    closeDlg(); show(S.tab);
+  });
+}
+
+async function memberDialog(id) {
+  const [m, pays, visits] = await Promise.all([
+    q(sb.from('gym_members').select('*').eq('id', id).single()),
+    can.money() ? q(sb.from('gym_payments').select('*').eq('member_id', id).order('paid_on', { ascending: false }).limit(50)) : [],
+    q(sb.from('gym_visits').select('at, class_id').eq('member_id', id).order('at', { ascending: false }).limit(10)),
+  ]);
+  openDlg(`<div class="row"><h2 class="sp" style="margin:0">${esc(m.name)}</h2>${statusPill(m)}</div>
+    <p class="mute" style="margin:4px 0 12px">#${esc(m.member_no)}${S.branches.length > 1 ? ' · ' + esc(branchName(m.branch_id)) : ''}${m.user_id ? ' · <span class="pill blue">On the BlueHour app</span>' : ''}</p>
+    <div class="stats" style="margin-bottom:12px">
+      <div class="stat"><b style="font-size:18px">${esc(m.plan || '—')}</b><span>${m.fee ? money(m.fee) + (m.period_months > 1 ? ` every ${m.period_months} months` : ' a month') : 'No fee set'}</span></div>
+      <div class="stat"><b style="font-size:18px">${m.next_due ? fmtDate(m.next_due) : '—'}</b><span>next payment due</span></div>
+    </div>
+    ${[m.phone && `📞 <a href="tel:${esc(m.phone)}">${esc(m.phone)}</a> · <a href="https://wa.me/${esc(m.phone.replace(/\D/g, '').replace(/^0/, '27'))}" target="_blank" rel="noopener">WhatsApp</a>`, m.email && `✉️ <a href="mailto:${esc(m.email)}">${esc(m.email)}</a>`].filter(Boolean).join('<br>')}
+    ${m.notes ? `<p class="small" style="white-space:pre-wrap">${esc(m.notes)}</p>` : ''}
+    <div class="row" style="margin:14px 0">
+      ${can.money() ? '<button class="btn" id="payBtn">Record payment</button>' : ''}
+      ${can.money() && S.gym.online_pay ? '<button class="btn ghost" id="linkBtn">Send card pay link</button>' : ''}
+      ${can.members() ? '<button class="btn ghost" id="editBtn">Edit</button>' : ''}
+      <button class="btn ghost" id="ciBtn">Check in now</button>
+    </div>
+    ${can.money() ? `<h3>Payments</h3>${pays.length ? `<table>${pays.map((p) => `<tr><td>${fmtDate(p.paid_on)}</td><td>${money(p.amount)}</td><td class="mute small">${esc(p.method)}${p.note ? ' · ' + esc(p.note) : ''}</td>${can.manage() ? `<td><button class="btn bad sm" data-dp="${p.id}" title="Delete this payment">×</button></td>` : ''}</tr>`).join('')}</table>` : '<p class="empty">No payments recorded yet.</p>'}` : ''}
+    <h3 style="margin-top:14px">Recent visits</h3>
+    ${visits.length ? `<p class="small">${visits.map((v) => fmtDate(v.at)).join(' · ')}</p>` : '<p class="empty">No visits yet.</p>'}
+    <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn ghost" id="cl">Close</button></div>`);
+  $('#cl').onclick = closeDlg;
+  $('#editBtn')?.addEventListener('click', () => memberEdit(m));
+  $('#payBtn')?.addEventListener('click', () => payDialog(m));
+  $('#ciBtn').onclick = async () => { await q(sb.rpc('gym_desk_checkin', { p_gym: S.gym.id, p_code: m.member_no, p_branch: S.branch || S.myBranch || null })); toast(`${m.name} checked in.`); memberDialog(id); };
+  $('#linkBtn')?.addEventListener('click', async () => {
+    const { data, error } = await sb.functions.invoke('gym-pay', { body: { action: 'link', gym_id: S.gym.id, member_id: m.id } });
+    if (error || data?.error) return toast(data?.error || (await error.context?.json?.().catch(() => null))?.error || 'Could not make a pay link.', true);
+    openDlg(`<h2>Pay link for ${esc(m.name)}</h2><p class="mute">${money(data.amount)} by card through Yoco. The payment is recorded here automatically once it goes through.</p>
+      <div class="link">${esc(data.url)}</div><div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn ghost" id="back">Back</button><button class="btn" id="sh">Share</button></div>`);
+    $('#sh').onclick = () => share(`Hi ${m.name.split(' ')[0]}, here's your ${S.gym.name} payment link (${money(data.amount)}):`, data.url);
+    $('#back').onclick = () => memberDialog(id);
+  });
+  document.querySelectorAll('[data-dp]').forEach((b) => (b.onclick = async () => {
+    if (!confirm('Delete this payment? The due date does not change; edit the member to fix it.')) return;
+    await q(sb.from('gym_payments').delete().eq('id', b.dataset.dp));
+    memberDialog(id);
+  }));
+}
+
+function payDialog(m) {
+  const next = m.next_due ? (() => { const d = new Date(m.next_due + 'T00:00'); d.setMonth(d.getMonth() + (m.period_months || 1)); return dkey(d); })() : null;
+  openDlg(`<h2>Record a payment</h2><p class="mute">${esc(m.name)} · #${esc(m.member_no)}</p>
+  <form id="pF"><div class="fields">
+    <div class="f"><label>Amount (${esc(S.gym.currency)})</label><input name="amount" type="number" step="0.01" min="0.01" required value="${m.fee ?? ''}"></div>
+    <div class="f"><label>Paid on</label><input name="paid_on" type="date" required value="${today()}"></div>
+    <div class="f"><label>How</label><select name="method">${['Cash', 'Card at desk', 'EFT', 'Debit order', 'SnapScan', 'Zapper', 'Other'].map((x) => `<option>${x}</option>`).join('')}</select></div>
+  </div>
+  <div class="f"><label>Note</label><input name="note" maxlength="200" placeholder="Optional, e.g. January"></div>
+  <label class="row f" style="color:var(--ink)"><input type="checkbox" name="advance" style="width:auto" checked> Move next due date forward${next ? ` to ${fmtDate(next)}` : ''}</label>
+  <div class="row"><span class="sp"></span><button type="button" class="btn ghost" id="cl">Cancel</button><button class="btn">Save payment</button></div></form>`);
+  $('#cl').onclick = () => memberDialog(m.id);
+  $('#pF').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = formData(e.target);
+    await q(sb.rpc('gym_record_payment', { p_member: m.id, p_amount: +f.amount, p_paid_on: f.paid_on, p_method: f.method, p_note: f.note, p_advance: !!f.advance }));
+    toast('Payment saved.');
+    await memberDialog(m.id);
+    if (['members', 'payments'].includes(S.tab)) show(S.tab);
+  };
+}
+
+/* ---------- Payments ---------- */
+let payMonth = today().slice(0, 7);
+async function paymentsView() {
+  const [y, mo] = payMonth.split('-').map(Number);
+  const from = `${payMonth}-01`, to = dkey(new Date(y, mo, 0));
+  const [pays, members] = await Promise.all([
+    all(() => sb.from('gym_payments').select('*, gym_members(name, member_no, branch_id)').eq('gym_id', S.gym.id).gte('paid_on', from).lte('paid_on', to).order('paid_on', { ascending: false })),
+    all(() => sb.from('gym_members').select('*').eq('gym_id', S.gym.id).eq('status', 'active')),
+  ]);
+  const t = today();
+  const list = pays.filter((p) => inBranch({ branch_id: p.gym_members?.branch_id }));
+  const mem = members.filter(inBranch);
+  const overdue = mem.filter((m) => m.next_due && m.next_due < t).sort((a, b) => a.next_due.localeCompare(b.next_due));
+  const soon = mem.filter((m) => m.next_due && m.next_due >= t && m.next_due <= addDays(t, 7));
+  const total = list.reduce((a, p) => a + Number(p.amount), 0);
+  const online = list.filter((p) => p.ref).reduce((a, p) => a + Number(p.amount), 0);
+  const owed = overdue.reduce((a, m) => a + Number(m.fee || 0), 0);
+  const months = [...Array(12)].map((_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return dkey(d).slice(0, 7); });
+  $('#main').innerHTML = `
+  <div class="card">
+    <div class="row" style="margin-bottom:12px"><h2 class="sp" style="margin:0">Payments</h2>
+      <select id="mon" style="width:auto">${months.map((k) => `<option value="${k}" ${k === payMonth ? 'selected' : ''}>${new Date(k + '-01T00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</option>`).join('')}</select>
+      <button class="btn ghost" id="expP">Export</button></div>
+    <div class="stats">
+      <div class="stat"><b>${money(total)}</b><span>collected${online ? ` (${money(online)} online)` : ''}</span></div>
+      <div class="stat"><b>${list.length}</b><span>payments</span></div>
+      <div class="stat"><b style="color:${overdue.length ? 'var(--bad)' : 'inherit'}">${overdue.length}</b><span>overdue now${owed ? ` · about ${money(owed)}` : ''}</span></div>
+      <div class="stat"><b>${soon.length}</b><span>due in the next 7 days</span></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card"><h3>Overdue</h3>${overdue.length ? `<table>${overdue.map((m) => `<tr class="click" data-m="${m.id}"><td>${esc(m.name)}<div class="mute small">#${esc(m.member_no)}</div></td><td class="small">${fmtDate(m.next_due)}</td><td>${m.fee ? money(m.fee) : ''}</td></tr>`).join('')}</table>` : '<p class="empty">Nobody is overdue. 🎉</p>'}</div>
+    <div class="card"><h3>Due this week</h3>${soon.length ? `<table>${soon.map((m) => `<tr class="click" data-m="${m.id}"><td>${esc(m.name)}<div class="mute small">#${esc(m.member_no)}</div></td><td class="small">${fmtDate(m.next_due)}</td><td>${m.fee ? money(m.fee) : ''}</td></tr>`).join('')}</table>` : '<p class="empty">Nothing due this week.</p>'}</div>
+  </div>
+  <div class="card"><h3>Received</h3>${list.length ? `<table><tr><th>Date</th><th>Member</th><th>Amount</th><th class="hide-m">How</th></tr>${list.map((p) => `<tr class="click" data-m="${p.member_id}"><td>${fmtDate(p.paid_on)}</td><td>${esc(p.gym_members?.name)}</td><td>${money(p.amount)}</td><td class="hide-m mute small">${esc(p.method)}</td></tr>`).join('')}</table>` : '<p class="empty">No payments this month.</p>'}</div>`;
+  $('#mon').onchange = (e) => { payMonth = e.target.value; show('payments'); };
+  $('#expP').onclick = () => csv(`${S.gym.name} payments ${payMonth}.csv`, [['Date', 'Member', 'Member number', 'Branch', 'Amount', 'How', 'Note', 'Online ref'], ...list.map((p) => [p.paid_on, p.gym_members?.name, p.gym_members?.member_no, branchName(p.gym_members?.branch_id), p.amount, p.method, p.note, p.ref])]);
+  document.querySelectorAll('[data-m]').forEach((tr) => (tr.onclick = () => memberDialog(tr.dataset.m)));
+}
+
+/* ---------- Team ---------- */
+async function teamView() {
+  S.team = await q(sb.from('gym_staff').select('*').eq('gym_id', S.gym.id).order('created_at'));
+  const canInvite = can.manage();
+  const invites = canInvite ? await q(sb.from('gym_invites').select('*').eq('gym_id', S.gym.id).gt('expires_at', new Date().toISOString()).gt('uses_left', 0).order('created_at', { ascending: false })) : [];
+  const me = S.session.user.id;
+  const canEdit = (s) => s.user_id !== me && (can.owner() || (S.role === 'admin' && ['staff', 'trainer'].includes(s.role) && (!S.myBranch || s.branch_id === S.myBranch)));
+  const team = S.team.filter((s) => !S.branch || !s.branch_id || s.branch_id === S.branch);
+  $('#main').innerHTML = `<div class="grid">
+  <div class="card"><h2>Team</h2>
+    <table>${team.map((s) => `<tr><td><b>${esc(s.name || s.email)}</b>${s.user_id === me ? ' <span class="pill">You</span>' : ''}<div class="mute small">${esc(s.name ? s.email : '')}</div></td>
+      <td><span class="pill ${s.role === 'owner' ? 'blue' : ''}">${ROLE_NAMES[s.role]}</span><div class="mute small">${esc(s.branch_id ? branchName(s.branch_id) : 'All branches')}</div></td>
+      <td>${canEdit(s) ? `<button class="btn ghost sm" data-e="${s.user_id}">Change</button>` : ''}</td></tr>`).join('')}</table>
+    ${S.role !== 'owner' ? '<button class="btn bad sm" id="leave" style="margin-top:12px">Leave this team</button>' : ''}
+  </div>
+  ${canInvite ? `<div class="card"><h2>Invite someone</h2>
+    <p class="mute small">Make a link for each person. They open it, sign in with Google or email, and get the access you picked.</p>
+    <form id="iF"><div class="fields">
+      <div class="f"><label>Role</label><select name="role">${(can.owner() ? ['owner', 'admin', 'staff', 'trainer'] : ['staff', 'trainer']).map((r) => `<option value="${r}" ${r === 'staff' ? 'selected' : ''}>${ROLE_NAMES[r]}</option>`).join('')}</select></div>
+      <div class="f"><label>Branch</label><select name="branch">${branchOptions(curBranch(), can.owner())}</select></div>
+      <div class="f"><label>For (optional)</label><input name="label" maxlength="80" placeholder="e.g. Thandi, morning desk"></div>
+      <div class="f"><label>Can be used</label><select name="uses"><option value="1">Once</option><option value="5">5 times</option><option value="20">20 times</option></select></div>
+    </div>
+    <p class="mute small" id="roleHelp"></p>
+    <button class="btn">Make invite link</button></form>
+    ${invites.length ? `<h3 style="margin-top:16px">Open invites</h3><table>${invites.map((i) => `<tr><td>${ROLE_NAMES[i.role]} · ${esc(i.branch_id ? branchName(i.branch_id) : 'All branches')}<div class="mute small">${esc(i.label || '')} · ${i.uses_left} use${i.uses_left > 1 ? 's' : ''} left · until ${fmtDate(i.expires_at)}</div></td><td><button class="btn ghost sm" data-sh="${i.token}">Share</button></td><td><button class="btn bad sm" data-xi="${i.token}">×</button></td></tr>`).join('')}</table>` : ''}
+  </div>` : ''}
+  </div>
+  <div class="card"><h3>What each role can do</h3><table>${Object.entries(ROLE_HELP).map(([r, h]) => `<tr><td><b>${ROLE_NAMES[r]}</b></td><td class="small">${h}</td></tr>`).join('')}</table>
+  <p class="mute small">An admin, front desk person or trainer tied to a branch only sees that branch. Leave the branch on "All branches" for people who work across every branch.</p></div>`;
+  const inviteUrl = (t) => `${location.origin}${location.pathname}?invite=${t}`;
+  const iF = $('#iF');
+  if (iF) {
+    const help = () => { $('#roleHelp').textContent = ROLE_HELP[iF.role.value]; iF.branch.disabled = iF.role.value === 'owner'; };
+    iF.role.onchange = help; help();
+    iF.onsubmit = async (e) => {
+      e.preventDefault();
+      const f = formData(iF);
+      const tok = await q(sb.rpc('create_gym_invite', { p_gym: S.gym.id, p_role: f.role, p_branch: f.role === 'owner' ? null : f.branch || null, p_label: f.label, p_uses: +f.uses, p_days: 7 }));
+      openDlg(`<h2>Invite link ready</h2><p class="mute">${ROLE_NAMES[f.role]}${f.role !== 'owner' ? ' · ' + esc(f.branch ? branchName(f.branch) : 'All branches') : ''}. Works for 7 days.</p>
+        <div class="link">${esc(inviteUrl(tok))}</div><p class="mute small">Or they can type the code <b>${tok}</b> on this page after signing in.</p>
+        <div class="row"><span class="sp"></span><button class="btn ghost" id="cl">Done</button><button class="btn" id="sh">Share</button></div>`);
+      $('#sh').onclick = () => share(`You're invited to the ${S.gym.name} team on BlueHour. Open this link and sign in:`, inviteUrl(tok));
+      $('#cl').onclick = () => { closeDlg(); show('team'); };
+    };
+  }
+  document.querySelectorAll('[data-sh]').forEach((b) => (b.onclick = () => share(`You're invited to the ${S.gym.name} team on BlueHour. Open this link and sign in:`, inviteUrl(b.dataset.sh))));
+  document.querySelectorAll('[data-xi]').forEach((b) => (b.onclick = async () => { await q(sb.from('gym_invites').delete().eq('token', b.dataset.xi)); show('team'); }));
+  document.querySelectorAll('[data-e]').forEach((b) => (b.onclick = () => staffDialog(S.team.find((s) => s.user_id === b.dataset.e))));
+  $('#leave')?.addEventListener('click', async () => {
+    if (!confirm(`Leave the ${S.gym.name} team? You'll need a new invite to come back.`)) return;
+    await q(sb.from('gym_staff').delete().eq('gym_id', S.gym.id).eq('user_id', me));
+    localStorage.removeItem('bh_gym');
+    loadRoles();
+  });
+}
+
+function staffDialog(s) {
+  const roles = can.owner() ? ['owner', 'admin', 'staff', 'trainer'] : ['staff', 'trainer'];
+  openDlg(`<h2>${esc(s.name || s.email)}</h2>
+  <form id="sF"><div class="fields">
+    <div class="f"><label>Name shown to the team</label><input name="name" maxlength="80" value="${esc(s.name)}"></div>
+    <div class="f"><label>Role</label><select name="role">${roles.map((r) => `<option value="${r}" ${r === s.role ? 'selected' : ''}>${ROLE_NAMES[r]}</option>`).join('')}</select></div>
+    <div class="f"><label>Branch</label><select name="branch">${branchOptions(s.branch_id, can.owner())}</select></div>
+  </div>
+  <div class="row"><button type="button" class="btn bad" id="rm">Remove from team</button><span class="sp"></span><button type="button" class="btn ghost" id="cl">Cancel</button><button class="btn">Save</button></div></form>`);
+  $('#cl').onclick = closeDlg;
+  $('#sF').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = formData(e.target);
+    await q(sb.from('gym_staff').update({ name: f.name.trim() || null, role: f.role, branch_id: f.role === 'owner' ? null : f.branch || null }).eq('gym_id', S.gym.id).eq('user_id', s.user_id));
+    closeDlg(); toast('Saved.'); show('team');
+  };
+  $('#rm').onclick = async () => {
+    if (!confirm(`Remove ${s.name || s.email} from the team?`)) return;
+    await q(sb.from('gym_staff').delete().eq('gym_id', S.gym.id).eq('user_id', s.user_id));
+    closeDlg(); show('team');
+  };
+}
+
+/* ---------- Settings (owner) ---------- */
+async function settingsView() {
+  const g = (S.gym = await q(sb.from('gyms').select('*').eq('id', S.gym.id).single()));
+  S.branches = await q(sb.from('gym_branches').select('*').eq('gym_id', g.id).order('created_at'));
+  $('#main').innerHTML = `<div class="grid">
+  <div class="card"><h2>Gym code for members</h2>
+    <div class="code">${esc(g.code)}</div>
+    <p class="mute small">Members open BlueHour, go to Train › My gym › Link my gym, and enter this code with their member number. They then see your classes, can book, and their card's QR code works at your desk.</p>
+    <button class="btn ghost sm" id="shareCode">Share with members</button>
+  </div>
+  <div class="card"><h2>Gym details</h2>
+    <form id="gF"><div class="f"><label>Gym name</label><input name="name" required maxlength="80" value="${esc(g.name)}"></div>
+    <div class="f"><label>Currency symbol</label><input name="currency" maxlength="4" value="${esc(g.currency)}" style="max-width:100px"></div>
+    <button class="btn">Save</button></form>
+  </div>
+  <div class="card"><h2>Branches</h2>
+    <table>${S.branches.map((b) => `<tr><td><b>${esc(b.name)}</b><div class="mute small">${esc(b.address || '')}</div></td><td><button class="btn ghost sm" data-br="${b.id}">Edit</button></td></tr>`).join('')}</table>
+    <button class="btn ghost" id="addBr" style="margin-top:10px">Add branch</button>
+  </div>
+  <div class="card"><h2>Online card payments</h2>
+    ${g.online_pay ? `<p><span class="pill ok">On</span> Members can tap "Pay now" in the app, and you can send card pay links. Payments land in your Yoco account and are recorded here automatically.</p>
+      <div class="row"><button class="btn ghost sm" id="yocoKey">Change Yoco key</button><button class="btn bad sm" id="yocoOff">Switch off</button></div>`
+    : `<p class="mute">Let members pay their membership by card in the BlueHour app. Money goes straight into your own <a href="https://www.yoco.com/za/" target="_blank" rel="noopener">Yoco</a> account; Yoco charges its usual fee per payment.</p>
+      <ol class="small mute" style="padding-left:18px"><li>Sign up for or open your Yoco business account.</li><li>In the Yoco app or portal, go to Sales › Payment gateway (or Selling online › Payment gateway) and copy the <b>Secret key</b>. Use the test key first if you want to try it.</li><li>Paste it below.</li></ol>
+      <button class="btn" id="yocoKey">Connect Yoco</button>`}
+  </div>
+  <div class="card"><h2>Delete gym</h2><p class="mute small">Removes the gym, every branch, class, member, payment and visit. This can't be undone.</p><button class="btn bad" id="delG">Delete ${esc(g.name)}</button></div>
+  </div>`;
+  $('#shareCode').onclick = () => share(`Link your ${g.name} membership in the BlueHour app: Train › My gym › Link my gym, gym code ${g.code}.`);
+  $('#gF').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = formData(e.target);
+    await q(sb.from('gyms').update({ name: f.name.trim(), currency: f.currency.trim() || 'R' }).eq('id', g.id));
+    toast('Saved.');
+    S.roles = await q(sb.rpc('my_gym_roles'));
+    loadGym(g.id);
+  };
+  const branchDlg = (b) => {
+    openDlg(`<h2>${b ? 'Edit branch' : 'Add a branch'}</h2><form id="bF">
+      <div class="f"><label>Name</label><input name="name" required maxlength="80" value="${esc(b?.name)}"></div>
+      <div class="f"><label>Address</label><input name="address" maxlength="200" value="${esc(b?.address)}"></div>
+      <div class="row">${b && S.branches.length > 1 ? '<button type="button" class="btn bad" id="delB">Delete</button>' : ''}<span class="sp"></span><button type="button" class="btn ghost" id="cl">Cancel</button><button class="btn">Save</button></div></form>`);
+    $('#cl').onclick = closeDlg;
+    $('#bF').onsubmit = async (e) => {
+      e.preventDefault();
+      const f = formData(e.target);
+      const row = { gym_id: g.id, name: f.name.trim(), address: f.address.trim() || null };
+      if (b) await q(sb.from('gym_branches').update(row).eq('id', b.id));
+      else await q(sb.from('gym_branches').insert(row));
+      closeDlg(); await loadGym(g.id); show('settings');
+    };
+    $('#delB')?.addEventListener('click', async () => {
+      if (!confirm(`Delete the ${b.name} branch? Its classes are deleted; members and team stay with no branch.`)) return;
+      await q(sb.from('gym_branches').delete().eq('id', b.id));
+      closeDlg(); await loadGym(g.id); show('settings');
+    });
+  };
+  $('#addBr').onclick = () => branchDlg();
+  document.querySelectorAll('[data-br]').forEach((x) => (x.onclick = () => branchDlg(S.branches.find((b) => b.id === x.dataset.br))));
+  $('#yocoKey').onclick = () => {
+    openDlg(`<h2>Connect Yoco</h2><form id="yF"><div class="f"><label>Yoco secret key</label><input name="key" required autocomplete="off" placeholder="sk_live_… or sk_test_…"></div>
+      <p class="mute small">The key is sent once to BlueHour's server and stored there. It never shows in this page or the app again.</p>
+      <div class="row"><span class="sp"></span><button type="button" class="btn ghost" id="cl">Cancel</button><button class="btn">Connect</button></div></form>`);
+    $('#cl').onclick = closeDlg;
+    $('#yF').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('.btn:last-child'); btn.disabled = true;
+      const { data, error } = await sb.functions.invoke('gym-pay', { body: { action: 'connect', gym_id: g.id, secret_key: formData(e.target).key } });
+      btn.disabled = false;
+      if (error || data?.error) return toast(data?.error || (await error.context?.json?.().catch(() => null))?.error || 'Could not connect. Is the gym-pay function set up?', true);
+      closeDlg(); toast(data.test ? 'Connected in test mode. Use Yoco test cards to try it.' : 'Online payments are on.'); show('settings');
+    };
+  };
+  $('#yocoOff')?.addEventListener('click', async () => {
+    if (!confirm('Switch off online payments? Members won\'t see "Pay now" any more.')) return;
+    const { data, error } = await sb.functions.invoke('gym-pay', { body: { action: 'disconnect', gym_id: g.id } });
+    if (error || data?.error) return toast(data?.error || 'Could not switch off.', true);
+    show('settings');
+  });
+  $('#delG').onclick = async () => {
+    const typed = prompt(`Type the gym name (${g.name}) to delete it for good.`);
+    if (typed?.trim() !== g.name) return;
+    await q(sb.from('gyms').delete().eq('id', g.id));
+    localStorage.removeItem('bh_gym');
+    location.reload();
+  };
+}
+
+start();
+</script>
+</body>
+</html>
