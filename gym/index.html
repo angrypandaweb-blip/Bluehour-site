@@ -449,7 +449,8 @@ async function bookingsDialog(c, day) {
   const startOfDay = new Date(day + 'T00:00');
   const came = await q(sb.from('gym_visits').select('member_id').eq('class_id', c.id).gte('at', startOfDay.toISOString()).lt('at', new Date(startOfDay.getTime() + 864e5).toISOString()));
   openDlg(`<h2>${esc(c.name)} · ${fmtDate(day)} ${c.time}</h2>
-    <p class="mute">${rows.length}${c.capacity ? ' of ' + c.capacity : ''} booked</p>
+    <p class="mute">${rows.length}${c.capacity ? ' of ' + c.capacity : ''} booked${c.location ? ' · ' + esc(c.location) : ''}</p>
+    ${c.notes?.trim() ? `<div style="border-left:3px solid var(--volt);padding-left:10px;margin:8px 0"><div class="mute small">Notes for members</div><div style="white-space:pre-wrap">${esc(c.notes.trim())}</div></div>` : ''}
     ${rows.length ? `<table>${rows.map((b) => `<tr><td>${esc(b.gym_members?.name)}<div class="mute small">#${esc(b.gym_members?.member_no)}</div></td><td>${came.some((v) => v.member_id === b.member_id) ? '<span class="pill ok">Here</span>' : day === today() ? `<button class="btn sm" data-in="${esc(b.gym_members?.member_no)}">Check in</button>` : ''}</td><td><button class="btn bad sm" data-x="${b.id}">Remove</button></td></tr>`).join('')}</table>` : '<p class="empty">No bookings yet.</p>'}
     <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn ghost" id="cl">Close</button></div>`);
   $('#cl').onclick = closeDlg;
