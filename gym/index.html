@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Gyms sign in and enter payment keys here, so the page may only load and talk to the addresses below. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; connect-src https://vyxgchtifwicmwsnyenm.supabase.co wss://vyxgchtifwicmwsnyenm.supabase.co; img-src 'self' blob: data: https://vyxgchtifwicmwsnyenm.supabase.co; media-src 'self' blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>BlueHour for Gyms</title>
 <meta name="robots" content="noindex">
 <meta name="description" content="Run your gym with classes, members, payments and QR check-in at the door. BlueHour by AnodeH SE.">
@@ -91,7 +94,7 @@ dialog .in{padding:18px;overflow:auto;max-height:90vh}
 <dialog id="dlg"><div class="in" id="dlgIn"></div></dialog>
 
 <script type="module">
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from './vendor/supabase-2.121.0.js';
 
 const SUPABASE_URL = 'https://vyxgchtifwicmwsnyenm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_f8VZytMix77aagGB0hHZhQ_9apMC6-B';
@@ -445,7 +448,7 @@ async function startScan(onCode) {
     detect = async () => (await det.detect(v))[0]?.rawValue;
   } else {
     // iPhone and other browsers without a built-in scanner: read QR codes with jsQR.
-    if (!window.jsQR) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+    if (!window.jsQR) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/jsqr-1.4.0.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
     const c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
     detect = async () => {
       c.width = v.videoWidth; c.height = v.videoHeight;
@@ -668,12 +671,13 @@ async function membersView() {
   };
   const reqs = can.members() ? (await sb.from('gym_join_requests').select('*').eq('gym_id', S.gym.id).eq('status', 'pending').order('created_at').then((x) => x.data || [], () => [])).filter(inBranch) : [];
   const free = members.filter((m) => !m.user_id);
+  const sameName = (a, b) => a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
   const matchOf = (r) => (r.member_no && free.find((m) => m.member_no.toUpperCase() === r.member_no.toUpperCase())) || ((x) => (x.length === 1 ? x[0] : null))(free.filter((m) => m.name.trim().toLowerCase() === r.name.trim().toLowerCase()));
   $('#main').innerHTML = `${reqs.length ? `<div class="card" id="reqs"><h2>Join requests <span class="pill warn">${reqs.length}</span></h2>
     <table>${reqs.map((r) => { const m = matchOf(r); return `<tr><td><b>${esc(r.name)}</b><div class="mute small">${r.kind === 'new' ? 'Wants to become a member' : `Says they're a member${r.member_no ? ', number ' + esc(r.member_no) : ''}`}${S.branches.length > 1 ? ' · ' + esc(branchName(r.branch_id)) : ''}</div>
       <div class="mute small">${[r.phone, r.email].filter(Boolean).map(esc).join(' · ')}</div>
       ${r.kind === 'new' ? `<div class="small">${[r.id_number && 'ID / passport: ' + esc(r.id_number), r.dob && 'Born: ' + fmtDate(r.dob), r.address && 'Address: ' + esc(r.address), r.emergency_name && 'Emergency: ' + esc(r.emergency_name) + ' ' + esc(r.emergency_phone || ''), r.pay_method && 'Pays by: ' + (r.pay_method === 'card' ? 'card in the app' : 'debit order'), r.bank_account && 'Bank: ' + [r.bank_name, r.bank_holder, r.bank_account, r.bank_branch].filter(Boolean).map(esc).join(' · ')].filter(Boolean).join('<br>')}</div>${r.id_photo || r.selfie ? `<div class="idph" data-ph="${r.id}"></div>` : ''}` : ''}
-      ${m ? `<div class="small" style="color:var(--ok)">Matches #${esc(m.member_no)} ${esc(m.name)}</div>` : r.kind === 'existing' ? '<div class="small" style="color:var(--warn)">No matching member. Approving adds them as new.</div>' : ''}</td>
+      ${m ? `<div class="small" style="color:var(${sameName(m, r) ? '--ok' : '--warn'})">Matches #${esc(m.member_no)} ${esc(m.name)}${sameName(m, r) ? '' : '. The names are different: check who is asking before you link them.'}</div>` : r.kind === 'existing' ? '<div class="small" style="color:var(--warn)">No matching member. Approving adds them as new.</div>' : ''}</td>
       <td style="text-align:right;white-space:nowrap"><button class="btn sm" data-ok="${r.id}" data-mm="${m ? m.id : ''}">${m ? 'Link to #' + esc(m.member_no) : 'Approve'}</button> <button class="btn ghost sm" data-no="${r.id}">Decline</button></td></tr>`; }).join('')}</table>
     <p class="mute small">After approving a new member, open them to set their plan, fee and due date.</p></div>` : ''}<div class="card">
     <div class="row" style="margin-bottom:10px"><h2 style="margin:0" class="sp">Members <span class="pill">${members.filter((m) => m.status !== 'cancelled').length}</span></h2>
@@ -681,7 +685,7 @@ async function membersView() {
     <input id="mSearch" placeholder="Search name, number, phone or email" value="${esc(memberSearch)}" style="margin-bottom:10px">
     <div class="chips" id="mFilt" style="margin-bottom:8px">${FILTERS.map(([k, l, fn]) => `<button class="chip" data-f="${k}">${l} <span class="mute">${members.filter(fn).length}</span></button>`).join('')}</div>
     <div id="mList"></div>
-    <p class="mute small" style="margin-top:12px">Members find ${esc(S.gym.name)} in the BlueHour app's gym list and ask to join, or link straight away with gym code <b>${esc(S.gym.code)}</b>. Their card's QR code then works at the desk.</p>
+    <p class="mute small" style="margin-top:12px">Members find ${esc(S.gym.name)} in the BlueHour app's gym list and ask to join, or use gym code <b>${esc(S.gym.code)}</b>. You approve them here, unless their email already matches. Their card's QR code then works at the desk.</p>
   </div>`;
   $('#mSearch').oninput = (e) => { memberSearch = e.target.value; draw(); };
   $('#mFilt').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { memberFilter = b.dataset.f; draw(); } };
@@ -1387,7 +1391,7 @@ async function settingsView() {
   $('#main').innerHTML = `<div class="grid">
   <div class="card"><h2>Gym code for members</h2>
     <div class="code">${esc(g.code)}</div>
-    <p class="mute small">Members open BlueHour, go to Train › My gym › Link my gym, and enter this code with their member number. They then see your classes, can book, and their card's QR code works at your desk.</p>
+    <p class="mute small">Members open BlueHour, go to Train › My gym › Link my gym, and enter this code with their member number. Once you approve them under Members, they see your classes, can book, and their card's QR code works at your desk.</p>
     <button class="btn ghost sm" id="shareCode">Share with members</button>
     ${can.owner() ? `<label class="row small" style="margin-top:12px;cursor:pointer;flex-wrap:nowrap"><input type="checkbox" id="listed" ${g.listed !== false ? 'checked' : ''} style="width:auto"> Show ${esc(g.name)} in the app's gym list, so people can ask to join or sign up</label>` : ''}
     ${can.owner() ? `<p class="small" style="margin:14px 0 4px"><b>App sign-up asks for</b> (name, mobile and email are always required). Untick to make a field optional:</p>
