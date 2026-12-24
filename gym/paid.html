@@ -21,6 +21,10 @@ a{display:inline-block;margin-top:14px;background:#4fc3ff;color:#03122f;font-wei
 </main>
 <script>
 const s = new URLSearchParams(location.search).get('status');
+if (s === 'pending') {
+  document.getElementById('t').textContent = 'Checking your payment';
+  document.getElementById('p').textContent = 'We\'re waiting for the payment to be confirmed. If you paid, it shows in My gym in a few minutes. If you didn\'t finish, nothing was charged and you can try again.';
+}
 if (s === 'cancelled' || s === 'failed') {
   document.getElementById('t').textContent = s === 'cancelled' ? 'Payment cancelled' : 'Payment didn’t go through';
   document.getElementById('p').textContent = 'Nothing was charged. You can try again from My gym in the BlueHour app, or pay at the front desk.';

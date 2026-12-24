@@ -879,7 +879,7 @@ async function memberDialog(id) {
     ${m.notes ? `<p class="small" style="white-space:pre-wrap">${esc(m.notes)}</p>` : ''}
     <div class="row" style="margin:14px 0">
       ${can.money() ? '<button class="btn" id="payBtn">Record payment</button>' : ''}
-      ${can.money() && S.gym.online_pay ? '<button class="btn ghost" id="linkBtn">Send card pay link</button>' : ''}
+      ${can.money() && S.gym.online_pay ? '<button class="btn ghost" id="linkBtn">Send pay link</button>' : ''}
       ${can.members() ? '<button class="btn ghost" id="editBtn">Edit</button>' : ''}
       <button class="btn ghost" id="ciBtn">Check in now</button>
     </div>
@@ -900,7 +900,7 @@ async function memberDialog(id) {
   $('#linkBtn')?.addEventListener('click', async () => {
     const { data, error } = await sb.functions.invoke('gym-pay', { body: { action: 'link', gym_id: S.gym.id, member_id: m.id } });
     if (error || data?.error) return toast(data?.error || (await error.context?.json?.().catch(() => null))?.error || 'Could not make a pay link.', true);
-    openDlg(`<h2>Pay link for ${esc(m.name)}</h2><p class="mute">${money(data.amount)} by card through Yoco. The payment is recorded here automatically once it goes through.</p>
+    openDlg(`<h2>Pay link for ${esc(m.name)}</h2><p class="mute">${money(data.amount)} to pay online. The payment is recorded here automatically once it goes through.</p>
       <div class="link">${esc(data.url)}</div><div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn ghost" id="back">Back</button><button class="btn" id="sh">Share</button></div>`);
     $('#sh').onclick = () => share(`Hi ${m.name.split(' ')[0]}, here's your ${S.gym.name} payment link (${money(data.amount)}):`, data.url);
     $('#back').onclick = () => memberDialog(id);
@@ -1305,6 +1305,53 @@ function staffDialog(s) {
   };
 }
 
+/* ---------- Online payments: the gym's own payment gateway (owner) ---------- */
+async function gwCall(body) {
+  const { data, error } = await sb.functions.invoke('gym-pay', { body: { gym_id: S.gym.id, ...body } });
+  const why = data?.error || (error && (await error.context?.json?.().catch(() => null))?.error);
+  if (why === 'Unknown action') throw new Error('The gym-pay function in Supabase is an older version. Update it first.');
+  if (why || error) throw new Error(why || 'Could not reach the gym-pay function. Is it set up?');
+  return data;
+}
+async function gatewayCard(g) {
+  const box = $('#gwCard');
+  let list;
+  try { list = (await gwCall({ action: 'gateways' })).gateways; }
+  catch (e) { box.innerHTML = `<h2>Online payments</h2><p class="mute">${esc(e.message)}</p>`; return; }
+  const on = list.find((x) => x.active);
+  list.sort((a, b) => b.active - a.active || b.connected - a.connected);
+  box.innerHTML = `<h2>Online payments</h2>
+    <p class="${on ? '' : 'mute'}">${on ? `<span class="pill ok">On</span> Members pay through ${esc(on.name)}, straight into your own account.` : 'Connect your own payment gateway so members can pay in the app. The money goes straight to you, and the gateway charges its usual fee.'}</p>
+    <table>${list.map((x) => `<tr><td><b>${esc(x.name)}</b> ${x.active ? '<span class="pill ok">In use</span>' : x.connected ? '<span class="pill">Connected</span>' : ''}${x.connected && x.test ? ' <span class="pill">Test mode</span>' : ''}<div class="mute small">${esc(x.about)}</div></td><td><button class="btn ghost sm" data-gw="${x.id}">${x.connected ? 'Manage' : 'Connect'}</button></td></tr>`).join('')}</table>`;
+  box.querySelectorAll('[data-gw]').forEach((b) => (b.onclick = () => gatewayDialog(g, list.find((x) => x.id === b.dataset.gw))));
+}
+function gatewayDialog(g, x) {
+  openDlg(`<h2>${x.connected ? '' : 'Connect '}${esc(x.name)}</h2>
+    ${x.connected && !x.active ? `<button class="btn" id="gwUse" style="margin-bottom:12px">Use ${esc(x.name)} for payments</button>` : ''}
+    ${x.paste.map((p) => `<div class="f"><label>${esc(p.label)}</label><input readonly value="${esc(p.url)}" onclick="this.select()"></div>`).join('')}
+    <ol class="small mute" style="padding-left:18px">${x.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+    <p class="small"><a href="${esc(x.site)}" target="_blank" rel="noopener">Open the ${esc(x.name)} website</a></p>
+    ${x.tested ? '' : '<p class="mute small">New in BlueHour. After connecting, make one small payment yourself and check that it shows in Payments.</p>'}
+    <form id="gwF">${x.fields.map((f) => f.key === 'test' ? `<label class="row small" style="cursor:pointer;flex-wrap:nowrap"><input type="checkbox" name="test" value="1" style="width:auto"> ${esc(f.label)}</label>`
+      : `<div class="f"><label>${esc(f.label)}</label><input name="${esc(f.key)}" ${f.optional ? '' : 'required'} autocomplete="off" maxlength="400">${f.hint ? `<div class="mute small">${esc(f.hint)}</div>` : ''}</div>`).join('')}
+      <p class="mute small">Keys are sent once to BlueHour's server and stored there. They never show in this page or the app again.</p>
+      <div class="row">${x.connected ? '<button type="button" class="btn bad" id="gwOff">Disconnect</button>' : ''}<span class="sp"></span><button type="button" class="btn ghost" id="cl">Cancel</button><button class="btn" id="gwGo">${x.connected ? 'Save new keys' : 'Connect'}</button></div></form>`);
+  const run = async (body, done) => {
+    document.querySelectorAll('#gwGo,#gwUse,#gwOff').forEach((b) => (b.disabled = true));
+    try { const r = await gwCall({ provider: x.id, ...body }); closeDlg(); toast(done(r)); await show('settings'); }
+    catch (e) { toast(e.message, true); document.querySelectorAll('#gwGo,#gwUse,#gwOff').forEach((b) => (b.disabled = false)); }
+  };
+  $('#cl').onclick = closeDlg;
+  $('#gwF').onsubmit = (e) => {
+    e.preventDefault();
+    run({ action: 'connect', keys: formData(e.target) }, (r) => r.test ? `${x.name} is connected in test mode.` : `${x.name} is connected.${x.tested ? '' : ' Make one small payment yourself to check it.'}`);
+  };
+  $('#gwUse')?.addEventListener('click', () => run({ action: 'use' }, () => `Members now pay through ${x.name}.`));
+  $('#gwOff')?.addEventListener('click', () => {
+    if (confirm(`Disconnect ${x.name}?${x.active ? ' Members won\'t be able to pay online until you choose another gateway.' : ''}`)) run({ action: 'disconnect' }, () => `${x.name} is disconnected.`);
+  });
+}
+
 /* ---------- Settings (owner) ---------- */
 const JOIN_FIELDS = [['id_number', 'ID or passport number'], ['dob', 'Date of birth'], ['address', 'Home address'], ['emergency', 'Emergency contact'], ['id_photo', 'Photo of ID'], ['selfie', 'Selfie']];
 async function settingsView() {
@@ -1328,13 +1375,7 @@ async function settingsView() {
     <table>${S.branches.map((b) => `<tr><td><b>${esc(b.name)}</b><div class="mute small">${esc(b.address || '')}</div></td><td><button class="btn ghost sm" data-br="${b.id}">Edit</button></td></tr>`).join('')}</table>
     <button class="btn ghost" id="addBr" style="margin-top:10px">Add branch</button>
   </div>
-  <div class="card"><h2>Online card payments</h2>
-    ${g.online_pay ? `<p><span class="pill ok">On</span> Members can tap "Pay now" in the app, and you can send card pay links. Payments land in your Yoco account and are recorded here automatically.</p>
-      <div class="row"><button class="btn ghost sm" id="yocoKey">Change Yoco key</button><button class="btn bad sm" id="yocoOff">Switch off</button></div>`
-    : `<p class="mute">Let members pay their membership by card in the BlueHour app. Money goes straight into your own <a href="https://www.yoco.com/za/" target="_blank" rel="noopener">Yoco</a> account; Yoco charges its usual fee per payment.</p>
-      <ol class="small mute" style="padding-left:18px"><li>Sign up for or open your Yoco business account.</li><li>In the Yoco app or portal, go to Sales › Payment gateway (or Selling online › Payment gateway) and copy the <b>Secret key</b>. Use the test key first if you want to try it.</li><li>Paste it below.</li></ol>
-      <button class="btn" id="yocoKey">Connect Yoco</button>`}
-  </div>
+  <div class="card" id="gwCard"><h2>Online payments</h2><p class="mute">Loading…</p></div>
   <div class="card"><h2>Delete gym</h2><p class="mute small">Removes the gym, every branch, class, member, payment and visit. This can't be undone.</p><button class="btn bad" id="delG">Delete ${esc(g.name)}</button></div>
   </div>`;
   $('#joinReq')?.addEventListener('change', async () => {
@@ -1373,26 +1414,7 @@ async function settingsView() {
   };
   $('#addBr').onclick = () => branchDlg();
   document.querySelectorAll('[data-br]').forEach((x) => (x.onclick = () => branchDlg(S.branches.find((b) => b.id === x.dataset.br))));
-  $('#yocoKey').onclick = () => {
-    openDlg(`<h2>Connect Yoco</h2><form id="yF"><div class="f"><label>Yoco secret key</label><input name="key" required autocomplete="off" placeholder="sk_live_… or sk_test_…"></div>
-      <p class="mute small">The key is sent once to BlueHour's server and stored there. It never shows in this page or the app again.</p>
-      <div class="row"><span class="sp"></span><button type="button" class="btn ghost" id="cl">Cancel</button><button class="btn">Connect</button></div></form>`);
-    $('#cl').onclick = closeDlg;
-    $('#yF').onsubmit = async (e) => {
-      e.preventDefault();
-      const btn = e.target.querySelector('.btn:last-child'); btn.disabled = true;
-      const { data, error } = await sb.functions.invoke('gym-pay', { body: { action: 'connect', gym_id: g.id, secret_key: formData(e.target).key } });
-      btn.disabled = false;
-      if (error || data?.error) return toast(data?.error || (await error.context?.json?.().catch(() => null))?.error || 'Could not connect. Is the gym-pay function set up?', true);
-      closeDlg(); toast(data.test ? 'Connected in test mode. Use Yoco test cards to try it.' : 'Online payments are on.'); show('settings');
-    };
-  };
-  $('#yocoOff')?.addEventListener('click', async () => {
-    if (!confirm('Switch off online payments? Members won\'t see "Pay now" any more.')) return;
-    const { data, error } = await sb.functions.invoke('gym-pay', { body: { action: 'disconnect', gym_id: g.id } });
-    if (error || data?.error) return toast(data?.error || 'Could not switch off.', true);
-    show('settings');
-  });
+  gatewayCard(g);
   $('#delG').onclick = async () => {
     const typed = prompt(`Type the gym name (${g.name}) to delete it for good.`);
     if (typed?.trim() !== g.name) return;
