@@ -107,7 +107,12 @@ const addDays = (k, n) => { const d = new Date(k + 'T00:00'); d.setDate(d.getDat
 const today = () => dkey();
 const fmtDate = (k) => (k ? new Date(k.length > 10 ? k : k + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const fmtTime = (t) => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-const money = (n) => `${S.gym?.currency || 'R'} ${Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// Currency signs of money that has no cents, such as yen or CFA francs.
+const NO_CENTS = new Set(['¥', '₩', '₫', '₲', 'FCFA', 'CFA', 'CFPF', 'USh', 'RF', 'FG', 'CF', 'Ar', 'CLP', 'BIF', 'DJF', 'VUV']);
+const money = (n) => {
+  const cur = S.gym?.currency || 'R', d = NO_CENTS.has(cur) ? 0 : 2;
+  return `${cur} ${Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+};
 let toastT;
 function toast(msg, bad = false) {
   document.querySelectorAll('.toast').forEach((t) => t.remove());
@@ -1305,7 +1310,7 @@ function staffDialog(s) {
   };
 }
 
-/* ---------- Online payments: the gym's own payment gateway (owner) ---------- */
+/* ---------- Online payments: the gym's country, then its own payment gateway (owner) ---------- */
 async function gwCall(body) {
   const { data, error } = await sb.functions.invoke('gym-pay', { body: { gym_id: S.gym.id, ...body } });
   const why = data?.error || (error && (await error.context?.json?.().catch(() => null))?.error);
@@ -1315,19 +1320,41 @@ async function gwCall(body) {
 }
 async function gatewayCard(g) {
   const box = $('#gwCard');
-  let list;
-  try { list = (await gwCall({ action: 'gateways' })).gateways; }
+  let d;
+  try { d = await gwCall({ action: 'gateways' }); }
   catch (e) { box.innerHTML = `<h2>Online payments</h2><p class="mute">${esc(e.message)}</p>`; return; }
+  drawGateways(g, d);
+}
+function drawGateways(g, d) {
+  const box = $('#gwCard'), list = d.gateways, country = d.countries.find((c) => c.code === d.country);
   const on = list.find((x) => x.active);
   list.sort((a, b) => b.active - a.active || b.connected - a.connected);
+  box.style.order = country ? '' : '-1'; // a new gym chooses its country before anything else
   box.innerHTML = `<h2>Online payments</h2>
-    <p class="${on ? '' : 'mute'}">${on ? `<span class="pill ok">On</span> Members pay through ${esc(on.name)}, straight into your own account.` : 'Connect your own payment gateway so members can pay in the app. The money goes straight to you, and the gateway charges its usual fee.'}</p>
-    <table>${list.map((x) => `<tr><td><b>${esc(x.name)}</b> ${x.active ? '<span class="pill ok">In use</span>' : x.connected ? '<span class="pill">Connected</span>' : ''}${x.connected && x.test ? ' <span class="pill">Test mode</span>' : ''}<div class="mute small">${esc(x.about)}</div></td><td><button class="btn ghost sm" data-gw="${x.id}">${x.connected ? 'Manage' : 'Connect'}</button></td></tr>`).join('')}</table>`;
+    <p class="${on ? '' : 'mute'}">${!country ? 'First choose the country your gym is in. You then see the payment gateways that work there.' : on ? `<span class="pill ok">On</span> Members pay through ${esc(on.name)}, straight into your own account.` : 'Connect your own payment gateway so members can pay in the app. The money goes straight to you, and the gateway charges its usual fee.'}</p>
+    <div class="f"><label for="gwCountry">Country</label><select id="gwCountry">${country ? '' : '<option value="">Choose your country</option>'}${d.countries.map((c) => `<option value="${c.code}" ${c.code === d.country ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+    ${country ? `<div class="f"><label for="gwCur">Members pay in</label><select id="gwCur">${d.currencies.map((c) => `<option ${c === d.currency ? 'selected' : ''}>${c}</option>`).join('')}</select></div>` : ''}
+    ${country && !list.length ? `<p><b>No payment gateway in BlueHour works in ${esc(country.name)} yet.</b></p><p class="mute small">You can still record cash and bank payments. Know one that gyms there use? Tell BlueHour support and we'll look at adding it.</p>` : ''}
+    ${list.length ? `<table>${list.map((x) => `<tr><td><b>${esc(x.name)}</b> ${x.active ? '<span class="pill ok">In use</span>' : x.connected ? '<span class="pill">Connected</span>' : ''}${x.connected && x.test ? ' <span class="pill">Test mode</span>' : ''}<div class="mute small">${esc(x.about)}</div>${x.fits ? '' : `<div class="small">${x.takes.length ? `Takes ${x.takes.join(', ')} only. To use it, change what members pay in above.` : 'Doesn\'t work in this country.'}</div>`}</td><td>${x.fits || x.connected ? `<button class="btn ghost sm" data-gw="${x.id}">${x.connected ? 'Manage' : 'Connect'}</button>` : ''}</td></tr>`).join('')}</table>` : ''}`;
   box.querySelectorAll('[data-gw]').forEach((b) => (b.onclick = () => gatewayDialog(g, list.find((x) => x.id === b.dataset.gw))));
+  const save = async (country, currency) => {
+    // Fees keep their numbers when the currency changes, so ask first.
+    if (d.country && !confirm('Fees keep the same number, so 450 stays 450 in the new currency. Check your members\' fees afterwards. Change it?')) return drawGateways(g, d);
+    box.querySelectorAll('select,button').forEach((x) => (x.disabled = true));
+    try {
+      const r = await gwCall({ action: 'country', country, currency, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+      S.gym.currency = r.symbol;
+      if (r.stopped) { S.gym.online_pay = false; toast(`${r.stopped} can't take payments in ${r.currency} there, so online payments are off.${r.gateways.some((x) => x.fits) ? ' Choose another gateway.' : ''}`, true); }
+      else toast('Saved.');
+      drawGateways(g, r);
+    } catch (e) { toast(e.message, true); drawGateways(g, d); }
+  };
+  $('#gwCountry').onchange = (e) => e.target.value && save(e.target.value);
+  if (country) $('#gwCur').onchange = (e) => save(d.country, e.target.value);
 }
 function gatewayDialog(g, x) {
   openDlg(`<h2>${x.connected ? '' : 'Connect '}${esc(x.name)}</h2>
-    ${x.connected && !x.active ? `<button class="btn" id="gwUse" style="margin-bottom:12px">Use ${esc(x.name)} for payments</button>` : ''}
+    ${x.connected && !x.active && x.fits ? `<button class="btn" id="gwUse" style="margin-bottom:12px">Use ${esc(x.name)} for payments</button>` : ''}
     ${x.paste.map((p) => `<div class="f"><label>${esc(p.label)}</label><input readonly value="${esc(p.url)}" onclick="this.select()"></div>`).join('')}
     <ol class="small mute" style="padding-left:18px">${x.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
     <p class="small"><a href="${esc(x.site)}" target="_blank" rel="noopener">Open the ${esc(x.name)} website</a></p>
@@ -1368,7 +1395,6 @@ async function settingsView() {
   </div>
   <div class="card"><h2>Gym details</h2>
     <form id="gF"><div class="f"><label>Gym name</label><input name="name" required maxlength="80" value="${esc(g.name)}"></div>
-    <div class="f"><label>Currency symbol</label><input name="currency" maxlength="4" value="${esc(g.currency)}" style="max-width:100px"></div>
     <button class="btn">Save</button></form>
   </div>
   <div class="card"><h2>Branches</h2>
@@ -1387,7 +1413,7 @@ async function settingsView() {
   $('#gF').onsubmit = async (e) => {
     e.preventDefault();
     const f = formData(e.target);
-    await q(sb.from('gyms').update({ name: f.name.trim(), currency: f.currency.trim() || 'R' }).eq('id', g.id));
+    await q(sb.from('gyms').update({ name: f.name.trim() }).eq('id', g.id));
     toast('Saved.');
     S.roles = await q(sb.rpc('my_gym_roles'));
     loadGym(g.id);
