@@ -2,40 +2,94 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BlueHour: Sobriety and Wellness</title>
-<meta name="description" content="BlueHour helps you count sober days, beat cravings with SOS mode, and build healthy daily habits. Private by design.">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>BlueHour: Gym App for Members and Staff</title>
+<meta name="description" content="Gym app for members and staff: link your gym, book classes, check in and track payments, plus daily health goals. BlueHour by AnodeH SE.">
+<meta property="og:title" content="BlueHour: Gym App for Members and Staff">
+<meta property="og:description" content="Gym app for members and staff: link your gym, book classes, check in and track payments, plus daily health goals. BlueHour by AnodeH SE.">
+<meta name="theme-color" content="#050a18">
+<link rel="icon" href="logo.png">
 <style>
-:root{--bg:#050a18;--ink:#e8efff;--mute:#a9bbe6;--ice:#7fd6ff;--line:#1b2c5e}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 600px at 70% -10%,#1a3a9e 0%,#071232 55%,#050a18 100%) fixed;color:var(--ink);font:17px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-main{max-width:980px;margin:0 auto;padding:56px 20px 40px}
-.top{display:flex;align-items:center;gap:14px}.top img{width:64px;height:64px}
-h1{font-size:clamp(38px,7vw,60px);line-height:1.05;margin:28px 0 12px}h1 b{color:var(--ice)}
-.lead{font-size:20px;color:var(--mute);max-width:620px}
-.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:36px 0}
-.shots img{width:100%;border-radius:18px;border:1px solid var(--line)}
-ul{padding-left:20px}li{margin:6px 0}
-footer{border-top:1px solid var(--line);margin-top:40px;padding-top:18px;color:var(--mute);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 20px}
-a{color:var(--ice)}
+@font-face{font-family:"Chakra Petch";font-weight:700;font-display:swap;src:url(fonts/chakra-petch.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:400 600;font-display:swap;src:url(fonts/inter.woff2) format("woff2")}
+:root{color-scheme:dark;--bg:#050a18;--panel:#0b1430;--panel2:#0f1c42;--ink:#e8efff;--mute:#a9bbe6;--ice:#9be7ff;--blue:#2d7bff;--line:#1b2c5e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.brand,.t{font-family:"Chakra Petch",system-ui,sans-serif;font-weight:700;line-height:1.12;margin:0}
+h1{font-size:clamp(40px,6.4vw,68px);text-wrap:balance}h2{font-size:clamp(28px,3.8vw,40px);text-wrap:balance}h3{font-size:20px}
+p{margin:0}a{color:var(--ice)}a:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
+.w{max-width:1080px;margin:0 auto;padding-inline:20px}
+header .w{display:flex;align-items:center;gap:12px;padding-block:18px}header img{width:44px;height:44px}.brand{font-size:23px}
+header a{margin-left:auto;font-weight:600}
+.hero{background:radial-gradient(640px 330px at 76% 50%,#1a3a9e,transparent 90%)}
+.hero .w{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;padding-block:44px 80px}
+.lead{font-size:20px;color:var(--mute);margin:20px 0 28px;max-width:34em}
+.btn{display:inline-block;background:#1f66e5;color:#fff;font-weight:600;text-decoration:none;padding:14px 22px;border-radius:12px}.btn:hover{background:#1857c9}
+.soon{color:var(--mute);font-size:15px;margin-top:16px}
+figure{margin:0;justify-self:center;width:min(100%,340px)}figcaption{color:var(--mute);font-size:14px;text-align:center;margin-top:12px}
+.phone{background:var(--bg);border:7px solid var(--line);border-radius:38px;padding:22px 16px;display:grid;gap:12px;font-size:14px;line-height:1.4}
+.phone .t{font-size:22px}.m{color:var(--mute)}
+.pass{background:linear-gradient(140deg,#2458cf,#0f1c42);border-radius:16px;padding:16px;display:flex;justify-content:space-between;gap:12px;align-items:end}.pass svg{width:92px;height:92px;border-radius:8px;flex:none;display:block}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding-top:10px;margin-top:10px;border-top:1px solid var(--line)}
+.pill{background:#1f66e5;color:#fff;border-radius:9px;padding:5px 11px;font-weight:600;flex:none}.pill.on{background:var(--panel2);color:var(--ice)}
+section{padding-block:68px}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:56px}.sides h2{padding-bottom:18px;border-bottom:2px solid var(--blue)}
+dl{margin:0}dt{font-weight:600;font-size:18px;margin-top:20px}dd{margin:2px 0 0;color:var(--mute)}
+.day{background:var(--panel)}.day .w{display:grid;grid-template-columns:.8fr 1.2fr;gap:24px 56px}.day p,.sober p{color:var(--mute)}.day p+p{margin-top:14px}
+.sober .w{display:grid;grid-template-columns:1.2fr .8fr;gap:32px 56px;align-items:center}.sober h2{font-size:clamp(24px,3vw,32px)}.sober p{margin-top:14px}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:14px}.shots img{width:100%;height:auto;border-radius:16px;border:1px solid var(--line);display:block}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:15px}footer .w{display:flex;flex-wrap:wrap;gap:8px 22px;padding-block:22px 34px}
+@media(max-width:780px){.hero .w,.sides,.day .w,.sober .w{grid-template-columns:1fr}.hero .w{padding-block:24px 56px}section{padding-block:52px}}
 </style>
 </head>
-<body><main>
-<div class="top"><img src="logo.png" alt="BlueHour logo"><strong style="font-size:24px">BlueHour</strong></div>
-<h1>Every day <b>starts here.</b></h1>
-<p class="lead">BlueHour is a private companion for staying sober and feeling better every day. Count your sober days, get through cravings, and build the small daily habits that make recovery stick.</p>
-<ul>
-<li>Live sober counter, medals and money saved</li>
-<li>SOS mode: breathing guide, 10-minute urge timer and helplines, one tap away</li>
-<li>Cut-down and cold turkey trackers for alcohol, smoking, vaping and more</li>
-<li>Daily goals, water, sleep, mood and a guided journal</li>
-<li>Craving insights and a PDF progress report for your doctor</li>
-<li>Your data stays on your phone. Optional Google sign-in backs it up privately.</li>
-</ul>
-<div class="shots">
-<img src="play-store/screenshot-1-today.png" alt="Today screen with a 47-day sober counter">
-<img src="play-store/screenshot-2-sos.png" alt="SOS mode with a breathing guide">
-<img src="play-store/screenshot-4-insights.png" alt="Craving insights">
+<body>
+<header><div class="w"><img src="logo.png" alt="" width="44" height="44"><span class="brand">BlueHour</span><a href="gym/">Staff sign-in</a></div></header>
+<main>
+<div class="hero"><div class="w">
+<div>
+<h1>Your gym, on your phone</h1>
+<p class="lead">Members book classes, show their card and check in. Staff run the front desk, the timetable and payments from their own app.</p>
+<a class="btn" href="https://www.anodeh.com/products/bluehour">Ask about BlueHour for your gym</a>
+<p class="soon">The member app is coming to Google Play.</p>
 </div>
-<p>BlueHour is coming to Google Play. It supports your wellbeing and is not a medical service.</p>
-<footer><span>© 2026 BlueHour by <a href="https://anodeh.com">Anodeh.com</a></span><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a></footer>
-</main></body></html>
+<figure>
+<div class="phone">
+<div><p class="t">My gym</p><p class="m">Classes, check-ins and your card</p></div>
+<div class="pass"><div><p class="m">Member</p><p class="t">Sam</p><p>No. 1042</p></div><svg role="img" aria-label="Example QR code" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><path fill="#fff" d="M0 0h29v29h-29z"/><path stroke="#050a18" d="M2 2.5h7m2 0h1m2 0h1m1 0h2m2 0h7m-25 1h1m5 0h1m1 0h1m1 0h2m3 0h1m2 0h1m5 0h1m-25 1h1m1 0h3m1 0h1m2 0h2m1 0h1m3 0h1m1 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m2 0h3m2 0h2m2 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h2m2 0h1m1 0h3m1 0h1m1 0h3m1 0h1m-25 1h1m5 0h1m3 0h1m1 0h2m1 0h2m1 0h1m5 0h1m-25 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-14 1h1m1 0h4m-17 1h1m1 0h1m1 0h1m1 0h1m5 0h2m2 0h1m3 0h1m2 0h1m-24 1h1m2 0h1m1 0h1m1 0h1m2 0h1m1 0h3m1 0h3m5 0h1m-22 1h6m1 0h1m2 0h2m1 0h3m1 0h5m-25 1h1m1 0h3m2 0h4m2 0h1m1 0h2m2 0h1m3 0h1m-23 1h1m1 0h2m1 0h2m2 0h2m1 0h1m1 0h4m4 0h1m-22 1h1m2 0h1m2 0h2m1 0h1m1 0h1m2 0h1m1 0h2m3 0h2m-25 1h1m1 0h1m1 0h1m1 0h4m6 0h1m4 0h4m-24 1h2m5 0h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m3 0h2m-25 1h1m2 0h1m1 0h2m1 0h1m3 0h1m1 0h1m1 0h5m1 0h1m1 0h1m-17 1h1m2 0h3m2 0h1m3 0h4m-24 1h7m3 0h3m1 0h3m1 0h1m1 0h1m1 0h3m-25 1h1m5 0h1m2 0h1m2 0h2m2 0h1m3 0h1m-21 1h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h1m1 0h5m2 0h2m-25 1h1m1 0h3m1 0h1m3 0h2m8 0h1m1 0h1m-23 1h1m1 0h3m1 0h1m1 0h2m3 0h1m1 0h1m3 0h3m2 0h1m-25 1h1m5 0h1m3 0h2m3 0h3m5 0h1m-24 1h7m1 0h1m3 0h1m2 0h7m1 0h2"/></svg></div>
+<div class="box"><h3>Today's classes</h3>
+<div class="row"><div><b>Spin</b><p class="m">06:30, 45 min</p></div><span class="pill on">Booked</span></div>
+<div class="row"><div><b>Yoga</b><p class="m">18:00, 60 min</p></div><span class="pill">Book</span></div></div>
+</div>
+<figcaption>Illustration with example details</figcaption>
+</figure>
+</div></div>
+<section><div class="w sides">
+<div><h2>For members</h2><dl>
+<dt>Book your classes</dt><dd>See your gym's timetable, book a place and get a reminder before it starts.</dd>
+<dt>Check in with a QR card</dt><dd>Your membership card is on your phone, ready to scan at the door.</dd>
+<dt>Keep up with payments</dt><dd>See what is due, and pay by card if your gym has it switched on.</dd>
+<dt>Join from the app</dt><dd>Find your gym or enter its code, then link your membership or sign up.</dd>
+</dl></div>
+<div><h2>For gym staff</h2><dl>
+<dt>Scan people in</dt><dd>Check members in at the front desk and see their visits.</dd>
+<dt>Run the timetable</dt><dd>Add classes, assign trainers and see who has booked.</dd>
+<dt>Track member payments</dt><dd>Record payments, see who is due and send a pay link.</dd>
+<dt>Give each person the right access</dt><dd>Trainers see classes, bookings and members. Only owners, managers and the front desk see payments.</dd>
+</dl></div>
+</div></section>
+<section class="day"><div class="w"><h2>For the days between classes</h2><div>
+<p>Keep daily tasks and streaks, and log your water, sleep, mood and journal in the same app.</p>
+<p>What you log stays on your phone. If you sign in, a private backup is saved online so you can restore it on a new phone.</p>
+</div></div></section>
+<section class="sober"><div class="w">
+<div><h2>Also there if you are staying sober</h2>
+<p>Turn on the sober counter to see your days, medals and money saved. There are trackers for cutting down on alcohol, smoking and vaping, and an SOS button with a breathing guide, a 10-minute urge timer and helplines.</p>
+<p>BlueHour supports your wellbeing and is not a medical service.</p></div>
+<div class="shots"><img src="play-store/screenshot-1-today.png" loading="lazy" alt="Today screen with a 47-day sober counter"><img src="play-store/screenshot-2-sos.png" loading="lazy" alt="SOS screen with a breathing guide"></div>
+</div></section>
+</main>
+<footer><div class="w"><span>© 2026 BlueHour by <a href="https://www.anodeh.com">AnodeH SE</a></span><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a></div></footer>
+</body></html>
